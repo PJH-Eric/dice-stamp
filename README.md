@@ -1,0 +1,64 @@
+# 骰子蓋印章（dice-stamp）
+
+單機益智解謎小遊戲：在格子地板上翻滾骰子，讓沾了顏料的那一面壓在每個虛線圈上，把印章蓋滿就過關。
+
+- 闖關：6 個世界 × 50 關＝300 關（每 10 關一個大印章關，可收集 30 張動物貼紙）
+- 隨機挑戰：幼幼班／簡單／普通／困難／神話五段難度，無限出題
+- 每日挑戰：台北時間切日，每天五段難度各一題，全世界同一題
+- 繁體中文／简体中文／English、手機平板桌機直橫向都能玩
+- 純前端，不連任何伺服器，紀錄存在瀏覽器 localStorage（`dicestamp:v1`）
+
+## 本機啟動
+
+```bash
+npm start            # http://localhost:3140（Windows 可直接按 啟動遊戲.bat）
+```
+
+不需要 `npm install`，專案沒有任何執行期依賴（需要 Node 20 以上）。啟動視窗會列出同一個 Wi-Fi 的手機平板可以連的網址。
+
+## 測試
+
+```bash
+npm test             # 規則單元測試＋300 關逐關照解答走一次＋隨機出題抽測
+```
+
+畫面巡檢（需要 Python Playwright 與 Chrome）：`python3 scripts/rwd-audit.py 輸出資料夾 zh-TW`，會依手機直橫、平板直橫、桌機五種尺寸截下首頁、世界、選關、隨機、每日、紀錄、教學、遊戲、設定、結算畫面，並列出超出畫面或撞到右上角按鈕的元素。
+
+## 關卡
+
+- `scripts/gen-levels.js` 離線產生闖關關卡（`node scripts/gen-levels.js [世界編號...]`），輸出 `public/data/levels/worldN.json`。
+- 產生方式：隨機盤面 → 依規則實際走一段路 → 把顏料壓過的格子設為目標圈（所以一定有解）→ 解答器（廣度優先搜尋）算出最少步數。
+- 每個世界的主機制必須「真的有用」：把該機制拿掉後若一樣走得完而且步數不會變長，就丟掉重出。
+- 同一世界不會出現旋轉或鏡射後相同的盤面；每 10 關內依最少步數由短到長排列，第 10 關固定為大印章關。
+- 隨機與每日挑戰在瀏覽器的背景執行緒（`js/worker.js`）即時產生，神話難度約 1～3 秒。
+
+## 專案結構
+
+```
+public/
+  index.html  css/style.css  favicon.svg
+  js/rules.js       規則核心（翻滾、蓋章、地形、星等），瀏覽器與 Node 共用
+  js/solver.js      解答器（最少步數、提示）
+  js/generator.js   關卡產生器與五段難度參數
+  js/worker.js      背景執行緒：出題、算提示
+  js/board.js       CSS 3D 盤面與骰子動畫（自己算 matrix3d）
+  js/app.js         畫面流程
+  js/art.js         全部自繪 SVG
+  js/ui.js          自訂元件（Modal、自繪捲軸、開關、滑桿、下拉選單）
+  js/i18n.js  js/locales.js  js/locales-cn.js（由 scripts/gen-zh-cn.py 轉出）
+  js/audio.js       Web Audio 即時合成音效與音樂（沒有外部音檔）
+  js/storage.js     本機紀錄
+  data/levels/      闖關 300 關
+scripts/  gen-levels.js  gen-zh-cn.py  inject-seo.cjs  rwd-audit.py
+tests/    rules.test.js  levels.test.js
+```
+
+## 部署（尚未部署，只做本機 git）
+
+純靜態網站，`public/` 整個放上 GitHub Pages 即可。部署前執行 `node scripts/inject-seo.cjs` 注入 SEO 標籤與 GA4（量測 ID 由環境變數 `GA_MEASUREMENT_ID` 提供，預設沿用共用 ID）；GA4 只在正式網址 `pjh-eric.github.io` 才會載入。
+
+## 共用元件與授權
+
+- `js/result-share.js`、`js/locales/result-share.js`、`js/vendor/html2canvas.min.js`（html2canvas 1.4.1，MIT）：結算分享圖片共用元件，原樣沿用，請勿在單一遊戲裡修改。
+- `js/analytics.js`、`scripts/inject-seo.cjs`：GA4 與 SEO 共用元件，原樣沿用。
+- 美術全部為本專案自繪 SVG；音效與音樂由程式即時合成，沒有外部素材。
