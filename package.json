@@ -1,0 +1,14 @@
+{
+  "name": "dice-stamp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "骰子蓋印章：單機益智解謎小遊戲",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js",
+    "levels": "node scripts/gen-levels.js",
+    "seo": "node scripts/inject-seo.cjs"
+  },
+  "engines": { "node": ">=20" }
+}
