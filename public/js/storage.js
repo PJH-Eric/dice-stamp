@@ -3,7 +3,7 @@ const KEY = 'dicestamp:v1';
 
 export const DEFAULT_SETTINGS = {
   bgm: true, bgmVol: 0.5, sfx: true, sfxVol: 0.8,
-  net: true, preview: false, dpad: false, reduceMotion: false, lang: null
+  net: true, preview: false, dpad: null, reduceMotion: false, lang: null
 };
 
 function blank() {
@@ -37,6 +37,13 @@ function load() {
 
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* 存不了也不影響遊玩 */ }
+}
+
+// 方向舵：沒設定過時，觸控裝置預設開啟
+export function dpadOn() {
+  const v = data.settings.dpad;
+  if (v === true || v === false) return v;
+  try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; }
 }
 
 export const store = {

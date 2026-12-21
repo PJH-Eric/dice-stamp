@@ -6,7 +6,7 @@ import {
   icon, starIcon, dieFace, worldScene, sticker, logoSvg, tileSvg, stampShape, WORLD_THEME, INK
 } from './art.js';
 import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom } from './i18n.js';
-import { store, taipeiDay } from './storage.js';
+import { store, taipeiDay, dpadOn } from './storage.js';
 import { unlockAudio, sfx, setAudioSettings, playBgm, stopBgm } from './audio.js';
 import { $, h, scrollArea, openModal, anyModalOpen, switchControl, sliderControl, dropdown, closeDropdowns, toast } from './ui.js';
 
@@ -421,15 +421,7 @@ function renderGame() {
   const stage = h('main', { class: 'g-stage' });
   const boardRoot = h('div', { class: 'board-root', role: 'application', 'aria-label': t('aria.board') });
   stage.appendChild(boardRoot);
-  if (store.settings.dpad) {
-    const pad = h('div', { class: 'dpad' });
-    for (const d of DIRS) {
-      const b = h('button', { class: 'dp dp-' + d, 'aria-label': t('aria.dir.' + d) }, icon('arrowUp', 26));
-      b.addEventListener('click', () => tryMove(d));
-      pad.appendChild(b);
-    }
-    stage.appendChild(pad);
-  }
+  if (dpadOn()) stage.appendChild(makeRudder());
   scr.appendChild(stage);
 
   const tools = h('div', { class: 'g-tools' });
@@ -636,6 +628,75 @@ document.addEventListener('keydown', e => {
 
 window.addEventListener('resize', () => { if (boardView) boardView.layout(); });
 
+// ---------- 方向舵（手機用）：按住往一個方向推就滾，按著不放會連續滾 ----------
+function makeRudder() {
+  const wrap = h('div', { class: 'rudder', role: 'group', 'aria-label': t('game.rudder') });
+  wrap.innerHTML = `<svg class="rd-base" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="96" fill="#fffaf0" stroke="#3b2a20" stroke-width="6"/>
+    <circle cx="100" cy="100" r="62" fill="none" stroke="#3b2a20" stroke-opacity=".12" stroke-width="2" stroke-dasharray="5 7"/>
+    ${[0, 90, 180, 270].map(r => `<g transform="rotate(${r} 100 100)"><path class="rd-arrow" data-r="${r}" d="M100 14 L126 46 H112 V62 H88 V46 H74 Z" fill="#3b2a20"/></g>`).join('')}
+  </svg><div class="rd-knob" aria-hidden="true"></div>`;
+  for (const d of DIRS) {
+    const b = h('button', { class: 'rd-btn rd-' + d, 'aria-label': t('aria.dir.' + d) });
+    b.addEventListener('click', e => { if (e.detail === 0) tryMove(d); }); // 鍵盤／讀屏用
+    wrap.appendChild(b);
+  }
+  const knob = wrap.querySelector('.rd-knob');
+  let active = null;
+  const dirAt = e => {
+    const r = wrap.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const dist = Math.hypot(dx, dy);
+    const max = r.width / 2;
+    const k = Math.min(1, dist / max) * 0.42;
+    knob.style.transform = `translate(${dist ? dx / dist * k * r.width : 0}px, ${dist ? dy / dist * k * r.width : 0}px)`;
+    if (dist < r.width * 0.12) return null; // 中間是死區
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+  };
+  const light = d => wrap.querySelectorAll('.rd-arrow').forEach(a => a.classList.toggle('on', d && +a.dataset.r === { N: 0, E: 90, S: 180, W: 270 }[d]));
+  const fire = () => {
+    if (!active || !active.dir) return;
+    tryMove(active.dir);
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* 不支援就略過 */ }
+  };
+  const stop = () => {
+    if (!active) return;
+    clearTimeout(active.timer);
+    active = null;
+    knob.style.transform = '';
+    light(null);
+    wrap.classList.remove('held');
+  };
+  const schedule = first => {
+    clearTimeout(active.timer);
+    active.timer = setTimeout(() => { if (active) { fire(); schedule(false); } }, first ? 420 : 260);
+  };
+  wrap.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    unlockAudio();
+    wrap.setPointerCapture(e.pointerId);
+    active = { id: e.pointerId, dir: dirAt(e), timer: 0 };
+    wrap.classList.add('held');
+    light(active.dir);
+    fire();
+    schedule(true);
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (!active || e.pointerId !== active.id) return;
+    const d = dirAt(e);
+    if (d !== active.dir) {
+      active.dir = d;
+      light(d);
+      if (d) { fire(); schedule(true); }
+    }
+  });
+  wrap.addEventListener('pointerup', stop);
+  wrap.addEventListener('pointercancel', stop);
+  wrap.addEventListener('lostpointercapture', stop);
+  return wrap;
+}
+
 // ---------- 暫停 ----------
 function openPause() {
   if (!session || session.loading || anyModalOpen()) return;
@@ -756,7 +817,7 @@ function openSettings() {
   const rerenderGame = () => { if (screen === 'game' && session && !session.loading) refreshGameChrome(); };
   g.appendChild(switchControl(t('settings.net'), st.net, v => { store.setSetting('net', v); rerenderGame(); }));
   g.appendChild(switchControl(t('settings.preview'), st.preview, v => { store.setSetting('preview', v); rerenderGame(); }, t('settings.previewSub')));
-  g.appendChild(switchControl(t('settings.dpad'), st.dpad, v => { store.setSetting('dpad', v); rerenderGame(); }));
+  g.appendChild(switchControl(t('settings.dpad'), dpadOn(), v => { store.setSetting('dpad', v); rerenderGame(); }));
   g.appendChild(switchControl(t('settings.motion'), st.reduceMotion, v => { store.setSetting('reduceMotion', v); apply(); }));
   body.appendChild(g);
   const langRow = h('div', { class: 'set-row' });
