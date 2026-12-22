@@ -19,6 +19,11 @@ if (typeof window !== 'undefined') window.I18N = { get lang() { return SHARED[la
 // 玩家自己選語言時才寫入共用設定
 export function shareLang(next) {
   try { localStorage.setItem(SHARED_KEY, SHARED[next]); } catch (e) { /* 存不了也不影響遊玩 */ }
+  updateUrlLang(next);
+}
+
+// 網址帶 ?lang= 時一起改，重新整理才不會跳回舊語言
+export function updateUrlLang(next) {
   try {
     const u = new URL(location.href);
     if (u.searchParams.has('lang')) {
@@ -33,7 +38,17 @@ export function sharedLang() {
     const q = normalize(new URLSearchParams(location.search).get('lang'));
     if (q) return q;
   } catch (e) { /* 沒有網址就略過 */ }
+  return storedLang();
+}
+
+export function storedLang() {
   try { return normalize(localStorage.getItem(SHARED_KEY)); } catch (e) { return null; }
+}
+
+// 大廳或其他遊戲在別的分頁換了語言，或從瀏覽器快取返回這一頁
+export function onSharedLang(fn) {
+  window.addEventListener('storage', e => { if (e.key === SHARED_KEY) fn(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) fn(); });
 }
 const listeners = new Set();
 

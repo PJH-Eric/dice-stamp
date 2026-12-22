@@ -62,7 +62,7 @@ tests/    rules.test.js  levels.test.js
 
 推送到 `main` 後，`.github/workflows/pages.yml` 會先跑 `npm test`，再執行 `node scripts/inject-seo.cjs` 注入 SEO 標籤與 GA4，最後把 `public/` 發到 GitHub Pages。GA4 量測 ID 可用 repository variable `GA_MEASUREMENT_ID` 覆蓋，沒設定時沿用共用 ID；只在正式網址 `pjh-eric.github.io` 才會載入。注入結果只在部署產物裡，不要把注入後的 `index.html` commit 回來。
 
-語言設定和遊戲大廳共用（localStorage `game-island-lang`，也接受網址 `?lang=en`）。
+語言設定和遊戲大廳共用（localStorage `game-island-lang`，也接受網址 `?lang=en`）；在別的分頁換語言時，開著的遊戲會立即跟著切換，盤面與秒數不受影響。
 
 ## 共用元件與授權
 

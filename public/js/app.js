@@ -6,7 +6,7 @@ import { WORLDS, PER_WORLD, SEG_SIZE, SEGS, TOTAL_LEVELS, UNLOCK_AT, WORLD_DIFF 
 import {
   icon, starIcon, dieFace, worldScene, sticker, logoSvg, tileSvg, stampShape, WORLD_THEME, INK
 } from './art.js';
-import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom, shareLang } from './i18n.js';
+import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom, shareLang, storedLang, updateUrlLang, onSharedLang } from './i18n.js';
 import { store, taipeiDay, dpadOn } from './storage.js';
 import { unlockAudio, sfx, setAudioSettings, playBgm, stopBgm } from './audio.js';
 import { $, h, scrollArea, openModal, anyModalOpen, closeAllModals, switchControl, sliderControl, dropdown, closeDropdowns, toast } from './ui.js';
@@ -25,7 +25,7 @@ let session = null;
 let boardView = null;
 const levelCache = {};
 let resultModal = null;
-let pauseModal = null;
+let pauseModal = null, settingsModal = null;
 
 // ---------- 背景執行緒 ----------
 let worker = null;
@@ -91,6 +91,23 @@ function changeLang(l) {
   shareLang(l);
   setLang(l);
 }
+
+// 跟上別的分頁換的語言。暫停與設定視窗用新語言重開；骰子滾動中或其他視窗開著時先等一下（計時迴圈會再試）
+let langPending = false;
+function syncLang() {
+  langPending = false;
+  const next = storedLang();
+  if (!next || next === getLang()) return;
+  const reopen = pauseModal && !settingsModal ? openPause : settingsModal && !pauseModal ? openSettings : null;
+  if ((session && session.busy) || (anyModalOpen() && !reopen)) { langPending = true; return; }
+  if (reopen) (pauseModal || settingsModal).close('lang');
+  closeDropdowns();
+  store.setSetting('lang', next);
+  updateUrlLang(next);
+  setLang(next);
+  if (reopen) reopen();
+}
+onSharedLang(syncLang);
 
 onLang(() => {
   mountChrome();
@@ -454,6 +471,7 @@ setInterval(() => {
   const now = performance.now();
   const delta = now - lastTick;
   lastTick = now;
+  if (langPending) syncLang();
   const s = session;
   if (!s || s.loading || !s.state || s.state.status === 'won' || document.hidden || anyModalOpen()) return;
   if (delta > 2000) return; // 電腦睡眠後醒來，不把睡著的時間算進去
@@ -910,7 +928,8 @@ function openSettings() {
   const reset = h('button', { class: 'btn reset-btn' }, icon('restart', 18) + `<span>${t('settings.reset')}</span>`);
   reset.addEventListener('click', () => { store.resetSettings(); apply(); modal.close(); rerenderGame(); openSettings(); });
   body.appendChild(reset);
-  const modal = openModal({ title: t('settings.title'), body, className: 'settings-layer' });
+  const modal = openModal({ title: t('settings.title'), body, className: 'settings-layer', onClose: () => { settingsModal = null; } });
+  settingsModal = modal;
 }
 
 // 設定改變時只重畫遊戲畫面的外框，保留盤面狀態
