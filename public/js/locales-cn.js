@@ -1,4 +1,4 @@
-// 自動產生：python scripts/gen-zh-cn.py（請改 locales.js 的繁中後重跑）
+// 介面文字：簡中（改 locales.js 的繁中時，這裡要一起手動更新）
 export const ZH_CN = {
  "meta.desc": "免费免下载的骰子翻滚益智解谜游戏：让沾了颜料的那一面压在每个目标圈上。5 段难度各 100 关、共 500 关，还有随机挑战与每日挑战，手机平板都能玩。",
  "app.title": "骰子盖印章",

@@ -1,4 +1,4 @@
-// 介面文字：繁中為主、English；簡中由 scripts/gen-zh-cn.py 依繁中轉出（locales-cn.js）
+// 介面文字：繁中為主、English；簡中在 locales-cn.js，要一起手動更新
 export const ZH_TW = {
   'meta.desc': '免費免下載的骰子翻滾益智解謎遊戲：讓沾了顏料的那一面壓在每個目標圈上。5 段難度各 100 關、共 500 關，還有隨機挑戰與每日挑戰，手機平板都能玩。',
   'app.title': '骰子蓋印章',

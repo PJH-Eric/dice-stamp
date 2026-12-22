@@ -44,11 +44,11 @@ public/
   js/app.js         畫面流程
   js/art.js         全部自繪 SVG
   js/ui.js          自訂元件（Modal、自繪捲軸、開關、滑桿、下拉選單）
-  js/i18n.js  js/locales.js  js/locales-cn.js（由 scripts/gen-zh-cn.py 轉出）
+  js/i18n.js  js/locales.js  js/locales-cn.js（簡中，手動維護）
   js/audio.js       Web Audio 即時合成音效與音樂（沒有外部音檔）
   js/storage.js     本機紀錄
   data/levels/      闖關 500 關
-scripts/  gen-levels.js  gen-zh-cn.py  inject-seo.cjs
+scripts/  gen-levels.js  inject-seo.cjs
 tests/    rules.test.js  levels.test.js
 ```
 

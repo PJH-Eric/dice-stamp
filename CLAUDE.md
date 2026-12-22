@@ -1,13 +1,13 @@
 # 骰子蓋印章（dice-stamp）— Claude Code 專案說明
 
-單機益智解謎：翻滾骰子，讓沾顏料的那一面壓在每個虛線目標圈上。純前端、零依賴，沒有伺服器、沒有線上模式、沒有 AI 電腦對手。完整規格與實作差異見 `規劃書.md`，使用說明見 `README.md`。
+單機益智解謎：翻滾骰子，讓沾顏料的那一面壓在每個虛線目標圈上。純前端、零依賴，沒有伺服器、沒有線上模式、沒有 AI 電腦對手。使用說明見 `README.md`。
 
 ## 常用指令
 
 - `npm start`：本機靜態伺服器 http://localhost:3140（Windows 可按 `啟動遊戲.bat`）
 - `npm test`：規則單元測試＋500 關逐關照解答重走＋隨機出題抽測（約 10 秒）
 - `node scripts/gen-levels.js [世界編號...]`：重產闖關關卡（多執行緒；世界 5 神話最慢，沒必要不要重跑）
-- `python scripts/gen-zh-cn.py`：改完 `public/js/locales.js` 的繁中後，重新轉出簡中 `locales-cn.js`（需要 `opencc-python-reimplemented`）
+- 改 `public/js/locales.js` 的繁中文字時，`locales-cn.js` 的簡中要一起手動更新，兩邊的鍵必須一致
 
 ## 架構重點
 
