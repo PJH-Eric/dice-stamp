@@ -1,56 +1,55 @@
-// 離線產生闖關 300 關（6 世界 × 50 關），輸出 public/data/levels/worldN.json
-// 用法：node scripts/gen-levels.js [世界編號...]
+// 離線產生闖關 500 關（5 個世界＝5 段難度，各 100 關），輸出 public/data/levels/worldN.json
+// 用法：node scripts/gen-levels.js [世界編號...]（多執行緒，同樣的程式一定產生同樣的關卡）
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { generate } from '../public/js/generator.js';
 import { mulberry32 } from '../public/js/rules.js';
+import { WORLDS, PER_WORLD, SEG_SIZE, WORLD_DIFF, STEP_RANGE } from '../public/js/campaign.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'public', 'data', 'levels');
+const FILE = fileURLToPath(import.meta.url);
+const OUT = path.join(path.resolve(path.dirname(FILE), '..'), 'public', 'data', 'levels');
 
-// 每個世界：盤面範圍、主機制、可以混入的舊機制
-export const WORLDS = [
-  { id: 1, size: [4, 7], main: null, extra: [], holesFrom: 11 },
-  { id: 2, size: [5, 8], main: 'ice', extra: ['holes'] },
-  { id: 3, size: [5, 8], main: 'dual', extra: ['holes', 'ice'] },
-  { id: 4, size: [6, 8], main: 'pools', extra: ['holes', 'ice', 'dual'] },
-  { id: 5, size: [6, 8], main: 'wash', extra: ['holes', 'ice', 'dual', 'pools'] },
-  { id: 6, size: [6, 8], main: 'arrows', extra: ['holes', 'ice', 'dual', 'pools', 'wash'] }
-];
+// 每個世界：盤面大小、目標數、主機制、可以混入的舊機制
+const SPEC = {
+  1: { size: [4, 5], targets: [1, 2], main: [], extra: [], mix: 0 },
+  2: { size: [5, 6], targets: [2, 3], main: ['ice'], extra: ['holes'], mix: 1 },
+  3: { size: [6, 6], targets: [3, 4], main: ['dual'], extra: ['holes', 'ice'], mix: 1 },
+  4: { size: [6, 7], targets: [3, 6], main: ['pools'], extra: ['holes', 'ice', 'dual'], mix: 2 },
+  5: { size: [7, 8], targets: [4, 7], main: ['wash', 'arrows'], extra: ['holes', 'ice', 'dual', 'pools'], mix: 2 }
+};
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export function paramsFor(world, n, rng) {
-  const t = (n - 1) / 49;
-  const tutorial = n <= 5;
-  const boss = n % 10 === 0;
-  let size = Math.round(lerp(world.size[0], world.size[1], Math.pow(t, 0.85)));
-  if (tutorial) size = world.size[0];
-  const w = size;
-  const h = size;
+  const sp = SPEC[world];
+  const [lo, hi] = STEP_RANGE[WORLD_DIFF[world]];
+  const t = (n - 1) / (PER_WORLD - 1);
+  const intro = n <= 5;                 // 前 5 關只放這個世界的新機制
+  const boss = n % SEG_SIZE === 0;
+  const size = Math.round(lerp(sp.size[0], sp.size[1], t));
   const mechs = new Set();
-  if (world.main) mechs.add(world.main);
-  if (world.main === 'pools' && rng() < 0.5) mechs.add('dual');
-  if (world.id === 1 && n >= world.holesFrom) mechs.add('holes');
-  if (!tutorial && world.extra.length) {
-    // 第 6～30 關混一種舊機制，31 關以後混一到兩種
-    const cnt = n <= 30 ? (rng() < 0.6 ? 1 : 0) : (rng() < 0.5 ? 2 : 1);
-    const pool = world.extra.slice().sort(() => rng() - 0.5);
-    for (let i = 0; i < cnt; i++) mechs.add(pool[i]);
+  // 有兩個主機制的世界輪流當主角，大印章關與後半段一起上
+  const main = sp.main.length ? sp.main[n % sp.main.length] : null;
+  if (main) mechs.add(main);
+  if (sp.main.length > 1 && (boss || t > 0.5)) sp.main.forEach(m => mechs.add(m));
+  if (!intro && sp.extra.length) {
+    const pool = sp.extra.slice();
+    const cnt = n <= PER_WORLD * 0.3 ? 1 : sp.mix;
+    for (let i = 0; i < cnt; i++) mechs.add(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
   }
-  let tMin = Math.min(7, 1 + Math.floor(t * 5));
-  let tMax = Math.min(8, tMin + 1 + (t > 0.5 ? 1 : 0));
-  if (tutorial) { tMin = 1; tMax = 2; }
-  if (boss) { tMin = Math.min(7, tMin + 2); tMax = Math.min(world.id >= 4 ? 6 : 8, tMax + 2); tMin = Math.min(tMin, tMax); }
-  let sMin = Math.round(lerp(3, 20, t) + (world.id - 1) * 0.8);
-  let sMax = sMin + Math.round(lerp(5, 14, t));
-  if (tutorial) { sMin = 2 + Math.floor(n / 2); sMax = sMin + 5; }
-  if (boss) { sMin += 3; sMax += 6; }
+  // 步數與目標數在這段難度的範圍內逐漸往上，大印章關取偏難的一端
+  const span = hi - lo;
+  const from = lo + Math.round(span * (boss ? Math.min(0.7, t * 0.6 + 0.2) : t * 0.6));
+  const to = boss ? hi : Math.min(hi, from + Math.max(1, Math.ceil(span * 0.4)));
+  const [a, b] = sp.targets;
+  const tFrom = Math.min(b, a + Math.floor((b - a) * t * 0.7));
   return {
-    w, h, targets: [tMin, tMax], steps: [sMin, sMax], mechs,
-    require: world.main && world.main !== 'dual' && !boss ? world.main : null,
-    rocks: 0.1, maxNodes: world.id >= 4 ? 160000 : 300000
+    w: size, h: size, targets: [tFrom, Math.min(b, tFrom + 1 + (boss ? 1 : 0))], steps: [from, to], mechs,
+    require: main && main !== 'dual' && !boss ? main : null,
+    rocks: world === 1 ? 0.08 : 0.1, maxNodes: 400000
   };
 }
 
@@ -75,43 +74,69 @@ function canonical(grid) {
   return variants.sort()[0];
 }
 
-function genWorld(world) {
-  const levels = [];
-  const seen = new Set();
-  for (let n = 1; n <= 50; n++) {
-    const rng = mulberry32(world.id * 100000 + n * 131);
-    let lv = null;
-    for (let attempt = 0; attempt < 40 && !lv; attempt++) {
-      const p = paramsFor(world, n, rng);
-      if (attempt >= 20) { p.steps = [Math.max(2, p.steps[0] - 3), p.steps[1] + 4]; p.require = attempt < 30 ? p.require : null; }
-      const cand = generate(p, (world.id * 7777 + n * 97 + attempt * 13) >>> 0, world.id >= 4 ? 25 : 50);
-      if (!cand) continue;
-      const key = canonical(cand.grid);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      lv = { ...cand, mechs: [...p.mechs] };
-    }
-    if (!lv) throw new Error(`世界 ${world.id} 第 ${n} 關產生失敗`);
-    levels.push(lv);
-    process.stdout.write(`W${world.id}-${n}:${lv.optimal} `);
+
+// 產生一關；步數一定落在該難度的範圍，試不到就把這一關的步數區間放寬到整段難度
+function genLevel({ world, n, from }) {
+  const [lo, hi] = STEP_RANGE[WORLD_DIFF[world]];
+  for (let attempt = from; attempt < from + 300; attempt++) {
+    const rng = mulberry32((world * 1000003 + n * 7919 + attempt * 104729) >>> 0);
+    const p = paramsFor(world, n, rng);
+    if (attempt - from >= 25) p.steps = [Math.max(lo, p.steps[0] - 2), Math.min(hi, p.steps[1] + 2)];
+    if (attempt - from >= 60) { p.steps = [lo, hi]; p.require = null; }
+    const lv = generate(p, (rng() * 2 ** 32) >>> 0, 12);
+    if (lv) return { world, n, attempt, key: canonical(lv.grid), level: { ...lv, mechs: [...p.mechs] } };
   }
-  // 每段 10 關內依最佳步數由短到長排（大印章關固定在第 10 關）
-  const out = [];
-  for (let seg = 0; seg < 5; seg++) {
-    const part = levels.slice(seg * 10, seg * 10 + 9).sort((a, b) => a.optimal - b.optimal);
-    out.push(...part, levels[seg * 10 + 9]);
-  }
-  return out.map((lv, i) => ({ id: `${world.id}-${i + 1}`, boss: (i + 1) % 10 === 0, ...lv }));
+  throw new Error(`世界 ${world} 第 ${n} 關產生失敗`);
 }
 
-if (process.argv[1] && process.argv[1].endsWith('gen-levels.js')) {
+function runAll(jobs, workers, done) {
+  return new Promise((resolve, reject) => {
+    if (!jobs.length) return resolve();
+    let left = jobs.length;
+    const next = w => { const j = jobs.shift(); if (j) w.postMessage(j); };
+    for (const w of workers) {
+      w.removeAllListeners('message');
+      w.removeAllListeners('error');
+      w.on('error', reject);
+      w.on('message', r => { done(r); if (--left === 0) resolve(); else next(w); });
+      next(w);
+    }
+  });
+}
+
+async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const which = process.argv.slice(2).map(Number);
-  for (const world of WORLDS) {
-    if (which.length && !which.includes(world.id)) continue;
+  const list = WORLDS.filter(w => !which.length || which.includes(w));
+  const workers = Array.from({ length: Math.max(1, Math.min(8, os.cpus().length - 4)) }, () => new Worker(FILE));
+  for (const world of list) {
     const t = Date.now();
-    const levels = genWorld(world);
-    fs.writeFileSync(path.join(OUT, `world${world.id}.json`), JSON.stringify(levels));
-    console.log(`\n世界 ${world.id} 完成，用時 ${((Date.now() - t) / 1000).toFixed(1)} 秒`);
+    const got = new Map();
+    let jobs = Array.from({ length: PER_WORLD }, (_, i) => ({ world, n: i + 1, from: 0 }));
+    // 全部產生後依關號順序去重，重複的關換一批種子重做，結果和執行緒先後無關
+    while (jobs.length) {
+      await runAll(jobs, workers, r => got.set(r.n, r));
+      const seen = new Set();
+      jobs = [];
+      for (let n = 1; n <= PER_WORLD; n++) {
+        const r = got.get(n);
+        if (seen.has(r.key)) jobs.push({ world, n, from: r.attempt + 1 });
+        else seen.add(r.key);
+      }
+    }
+    // 每段內依最佳步數由短到長排，大印章關固定在該段最後
+    const out = [];
+    for (let s = 0; s < PER_WORLD; s += SEG_SIZE) {
+      const part = Array.from({ length: SEG_SIZE }, (_, i) => got.get(s + i + 1).level);
+      const boss = part.pop();
+      out.push(...part.sort((a, b) => a.optimal - b.optimal), boss);
+    }
+    const levels = out.map((lv, i) => ({ id: `${world}-${i + 1}`, boss: (i + 1) % SEG_SIZE === 0, ...lv }));
+    fs.writeFileSync(path.join(OUT, `world${world}.json`), JSON.stringify(levels));
+    console.log(`世界 ${world} 完成，用時 ${((Date.now() - t) / 1000).toFixed(1)} 秒`);
   }
+  await Promise.all(workers.map(w => w.terminate()));
 }
+
+if (!isMainThread) parentPort.on('message', j => parentPort.postMessage(genLevel(j)));
+else if (process.argv[1] && path.resolve(process.argv[1]) === FILE) await main();

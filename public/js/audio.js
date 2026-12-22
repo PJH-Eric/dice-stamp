@@ -103,8 +103,7 @@ const VOICE = {
   2: { type: 'sine', dur: 0.4 },      // 鐘琴
   3: { type: 'square', dur: 0.12 },   // 玩具琴
   4: { type: 'triangle', dur: 0.32 }, // 木笛
-  5: { type: 'sine', dur: 0.18 },     // 泡泡
-  6: { type: 'sawtooth', dur: 0.2 }   // 電子
+  5: { type: 'sine', dur: 0.18 }      // 泡泡
 };
 const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 

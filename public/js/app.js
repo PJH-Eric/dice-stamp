@@ -2,6 +2,7 @@
 import { parseLevel, createState, move, cloneState, starsFor, DIRS, DELTA, slotOf, hashSeed } from './rules.js';
 import { BoardView } from './board.js';
 import { DIFFICULTIES } from './generator.js';
+import { WORLDS, PER_WORLD, SEG_SIZE, SEGS, TOTAL_LEVELS, UNLOCK_AT, WORLD_DIFF } from './campaign.js';
 import {
   icon, starIcon, dieFace, worldScene, sticker, logoSvg, tileSvg, stampShape, WORLD_THEME, INK
 } from './art.js';
@@ -12,7 +13,9 @@ import { $, h, scrollArea, openModal, anyModalOpen, closeAllModals, switchContro
 
 const LOBBY_URL = 'https://pjh-eric.github.io/game-lobby/';
 const SPONSOR_URL = 'https://portaly.cc/pjh-eric/support';
-const WORLDS = [1, 2, 3, 4, 5, 6];
+const SEG_LIST = Array.from({ length: SEGS }, (_, i) => i);
+const segOf = n => Math.floor((n - 1) / SEG_SIZE);
+const worldLabel = w => `${t('diff.' + WORLD_DIFF[w])}・${t('world.' + w)}`;
 const GA = () => window.GameAnalytics;
 
 const app = $('#app');
@@ -54,7 +57,7 @@ function work(msg) {
 
 async function loadWorld(w) {
   if (!levelCache[w]) {
-    const res = await fetch(`data/levels/world${w}.json`);
+    const res = await fetch(`data/levels/world${w}.json?v=500`);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     levelCache[w] = await res.json();
   }
@@ -63,7 +66,7 @@ async function loadWorld(w) {
 
 // ---------- 進度與解鎖 ----------
 const isCleared = id => !!store.level(id);
-const worldUnlocked = w => w === 1 || isCleared(`${w - 1}-30`);
+const worldUnlocked = w => w === 1 || isCleared(`${w - 1}-${UNLOCK_AT}`);
 const levelUnlocked = (w, n) => worldUnlocked(w) && (n === 1 || isCleared(`${w}-${n - 1}`));
 
 // ---------- 全域：設定與語言按鈕 ----------
@@ -149,15 +152,19 @@ function header(titleKey, backTo, extra = '') {
 // ---------- 首頁 ----------
 function renderHome() {
   const s = h('section', { class: 'screen home' });
+  // .home-in 是共用廣告（/game-menu-ads.js）的掛載點，廣告會接在 .home-main 下方
+  const scroller = h('div', { class: 'scroll home-scroll' });
+  const inner = h('div', { class: 'home-in' });
+  const main = h('div', { class: 'home-main' });
   const lobby = h('a', { class: 'lobby-btn', href: LOBBY_URL }, icon('home', 20) + `<span>${t('home.lobby')}</span>`);
   const sponsor = h('a', { class: 'lobby-btn sponsor-btn', href: SPONSOR_URL, target: '_blank', rel: 'noopener noreferrer', 'aria-label': t('home.sponsor') }, icon('heart', 20) + `<span>${t('home.sponsor')}</span>`);
   lobby.setAttribute('aria-label', t('home.lobby'));
   const links = h('div', { class: 'home-links' });
   links.append(lobby, sponsor);
-  s.appendChild(links);
+  inner.appendChild(links);
   const hero = h('div', { class: 'hero' });
   hero.innerHTML = `${logoSvg()}<h1 class="title">${t('app.title')}</h1><p class="tagline">${t('app.tagline')}</p>`;
-  s.appendChild(hero);
+  main.appendChild(hero);
   const menu = h('nav', { class: 'home-menu' });
   const items = [
     ['campaign', 'grid', 'home.campaign', 'home.campaignSub', () => go('worlds')],
@@ -176,7 +183,10 @@ function renderHome() {
   how.addEventListener('click', () => { sfx('click'); go('howto'); });
   row.append(rec, how);
   menu.appendChild(row);
-  s.appendChild(menu);
+  main.appendChild(menu);
+  inner.appendChild(main);
+  scroller.appendChild(inner);
+  s.appendChild(scroller);
   app.appendChild(s);
   playBgm(1);
 }
@@ -190,11 +200,12 @@ function renderWorlds() {
   for (const w of WORLDS) {
     const open = worldUnlocked(w);
     const { stars } = store.worldStars(w);
-    const stk = [0, 1, 2, 3, 4].map(seg => sticker(w, seg, store.hasSticker(w, seg), 26)).join('');
+    const got = SEG_LIST.filter(seg => store.hasSticker(w, seg));
+    const stk = `${sticker(w, got.length ? got[got.length - 1] : 0, got.length > 0, 26)}<span>${got.length}/${SEGS}</span>`;
     const card = h('button', { class: 'world-card' + (open ? '' : ' locked'), 'aria-disabled': String(!open) },
-      `<div class="wc-art">${worldScene(w)}<span class="wc-num">${w}</span></div>
+      `<div class="wc-art">${worldScene(w)}<span class="wc-num">${w}</span><span class="wc-diff">${t('diff.' + WORLD_DIFF[w])}</span></div>
        <div class="wc-info"><b>${t('world.' + w)}</b><small>${open ? t('world.mech.' + w) : t('world.unlockHint')}</small>
-       <div class="wc-meta">${open ? `<span class="wc-stars">${starIcon(true, 18)} ${stars}/150</span><span class="wc-stk">${stk}</span>` : `<span class="wc-lock">${icon('lock', 18)} ${t('common.locked')}</span>`}</div></div>`);
+       <div class="wc-meta">${open ? `<span class="wc-stars">${starIcon(true, 18)} ${stars}/${PER_WORLD * 3}</span><span class="wc-stk">${stk}</span>` : `<span class="wc-lock">${icon('lock', 18)} ${t('common.locked')}</span>`}</div></div>`);
     card.addEventListener('click', () => {
       if (!open) { sfx('bump'); toast(t('world.unlockHint')); return; }
       sfx('click');
@@ -209,7 +220,7 @@ function renderWorlds() {
 }
 
 function defaultSeg(w) {
-  for (let n = 1; n <= 50; n++) if (!isCleared(`${w}-${n}`)) return Math.floor((n - 1) / 10);
+  for (let n = 1; n <= PER_WORLD; n++) if (!isCleared(`${w}-${n}`)) return segOf(n);
   return 0;
 }
 
@@ -218,11 +229,11 @@ function renderLevels({ world, seg = 0 }) {
   const s = h('section', { class: 'screen levels' });
   s.style.setProperty('--accent', WORLD_THEME[world].accent);
   const { stars } = store.worldStars(world);
-  s.appendChild(header(t('world.' + world), null, `<span class="head-stars">${starIcon(true, 20)} ${stars}/150</span>`));
+  s.appendChild(header(worldLabel(world), null, `<span class="head-stars">${starIcon(true, 20)} ${stars}/${PER_WORLD * 3}</span>`));
   const tabs = h('div', { class: 'seg-tabs', role: 'tablist' });
-  for (let i = 0; i < 5; i++) {
+  for (const i of SEG_LIST) {
     const tb = h('button', { class: 'seg-tab' + (i === seg ? ' on' : ''), role: 'tab', 'aria-selected': String(i === seg) },
-      `<span class="seg-stk">${sticker(world, i, store.hasSticker(world, i), 22)}</span><span>${i * 10 + 1}–${i * 10 + 10}</span>`);
+      `<span class="seg-stk">${sticker(world, i, store.hasSticker(world, i), 22)}</span><span>${i * SEG_SIZE + 1}–${(i + 1) * SEG_SIZE}</span>`);
     tb.addEventListener('click', () => {
       sfx('click');
       screenArgs = { world, seg: i };
@@ -235,12 +246,12 @@ function renderLevels({ world, seg = 0 }) {
   s.appendChild(tabs);
   const body = h('div', { class: 'scroll screen-body' });
   const grid = h('div', { class: 'level-grid' });
-  for (let i = 1; i <= 10; i++) {
-    const n = seg * 10 + i;
+  for (let i = 1; i <= SEG_SIZE; i++) {
+    const n = seg * SEG_SIZE + i;
     const id = `${world}-${n}`;
     const rec = store.level(id);
     const open = levelUnlocked(world, n);
-    const boss = n % 10 === 0;
+    const boss = n % SEG_SIZE === 0;
     const btn = h('button', {
       class: 'level-btn' + (open ? '' : ' locked') + (rec ? ' cleared' : '') + (boss ? ' boss' : ''),
       'aria-label': t('game.level', { n }) + (boss ? '・' + t('levels.boss') : '') + (open ? '' : '・' + t('common.locked'))
@@ -313,14 +324,14 @@ function renderRecords() {
   const day = taipeiDay();
   body.innerHTML = `
     <div class="rec-cards">
-      <div class="rec-card"><span>${t('records.stars')}</span><b>${totalStars}<small>/900</small></b></div>
-      <div class="rec-card"><span>${t('records.levels')}</span><b>${totalCleared}<small>/300</small></b></div>
-      <div class="rec-card"><span>${t('records.stickers')}</span><b>${store.stickerCount()}<small>/30</small></b></div>
+      <div class="rec-card"><span>${t('records.stars')}</span><b>${totalStars}<small>/${TOTAL_LEVELS * 3}</small></b></div>
+      <div class="rec-card"><span>${t('records.levels')}</span><b>${totalCleared}<small>/${TOTAL_LEVELS}</small></b></div>
+      <div class="rec-card"><span>${t('records.stickers')}</span><b>${store.stickerCount()}<small>/${WORLDS.length * SEGS}</small></b></div>
     </div>
     <h2 class="rec-h">${t('records.stickers')}</h2>
     <div class="rec-worlds">${WORLDS.map(w => {
       const r = store.worldStars(w);
-      return `<div class="rec-world"><div class="rw-head"><b>${w}. ${t('world.' + w)}</b><span>${starIcon(true, 16)} ${r.stars}/150</span></div><div class="rw-stk">${[0, 1, 2, 3, 4].map(seg => sticker(w, seg, store.hasSticker(w, seg), 44)).join('')}</div></div>`;
+      return `<div class="rec-world"><div class="rw-head"><b>${w}. ${worldLabel(w)}</b><span>${starIcon(true, 16)} ${r.stars}/${PER_WORLD * 3}</span></div><div class="rw-stk">${SEG_LIST.map(seg => sticker(w, seg, store.hasSticker(w, seg), 44)).join('')}</div></div>`;
     }).join('')}</div>
     <h2 class="rec-h">${t('records.random')}</h2>
     <div class="rec-line">${DIFFICULTIES.map(d => `<span class="chip">${t('diff.' + d)} ${store.random.cleared[d] || 0}</span>`).join('')}<span class="chip strong">${t('records.bestStreak', { n: store.random.bestStreak })}</span></div>
@@ -387,7 +398,7 @@ async function startCampaign(world, n) {
 
 async function startGenerated(mode, diff, seed, day) {
   // 先切到遊戲畫面顯示「產生題目中」
-  session = { mode, diff, seed, day, world: 1 + (DIFFICULTIES.indexOf(diff) % 6), levelData: null, loading: true };
+  session = { mode, diff, seed, day, world: 1 + DIFFICULTIES.indexOf(diff), levelData: null, loading: true };
   const own = session;
   if (screen !== 'game') go('game', { mode }); else rerender();
   try {
@@ -411,19 +422,19 @@ function beginSession(navigate = true) {
   s.elapsed = 0;
   s.usedHint = false;
   s.hinting = false;
-  s.hintsLeft = s.diff === 'tiny' ? Infinity : 3;
+  s.hintsLeft = s.diff === 'tiny' || WORLD_DIFF[s.mode === 'campaign' ? s.world : 0] === 'tiny' ? Infinity : 3;
   s.busy = false;
   s.queued = null;
   s.optimal = s.levelData.optimal;
   s.finished = false;
   if (navigate && screen !== 'game') go('game', { mode: s.mode });
   else rerender();
-  GA() && GA().start({ variant: s.mode, difficulty: s.diff || `w${s.world}` });
+  GA() && GA().start({ variant: s.mode, difficulty: s.diff || WORLD_DIFF[s.world] });
 }
 
 function leaveGame() {
   if (session && session.mode === 'random' && !session.finished && !session.loading && !session.replay) store.randomBreak();
-  if (session && session.mode === 'campaign') lastCampaign = { world: session.world, seg: Math.floor((session.n - 1) / 10) };
+  if (session && session.mode === 'campaign') lastCampaign = { world: session.world, seg: segOf(session.n) };
   session = null;
   boardView = null;
 }
@@ -458,7 +469,7 @@ function renderGame() {
   if (!s) { go('home', {}, false); return; }
   scr.style.setProperty('--accent', WORLD_THEME[s.world].accent);
   const titleText = s.mode === 'campaign'
-    ? `<b>${t('world.' + s.world)}</b><span>${t('game.level', { n: s.n })}${s.levelData && s.levelData.boss ? '・' + t('levels.boss') : ''}</span>`
+    ? `<b>${t('world.' + s.world)}</b><span>${t('diff.' + WORLD_DIFF[s.world])}・${t('game.level', { n: s.n })}${s.levelData && s.levelData.boss ? '・' + t('levels.boss') : ''}</span>`
     : `<b>${t(s.mode === 'daily' ? 'daily.title' : 'random.title')}</b><span>${t('diff.' + s.diff)}${s.mode === 'daily' ? '・' + s.day : ''}</span>`;
   const top = h('div', { class: 'g-top' });
   const back = h('button', { class: 'icon-btn back-btn', 'aria-label': t('game.pause') }, icon('pause'));
@@ -526,7 +537,7 @@ function refreshHud() {
     hintB.disabled = s.hinting || s.hintsLeft <= 0 || s.state.status !== 'playing';
     hintB.querySelector('span').textContent = s.hintsLeft === Infinity ? t('game.hint') : t('game.hintLeft', { n: s.hintsLeft });
   }
-  if (store.settings.preview || s.diff === 'tiny') boardView.showPreview(s.state);
+  if (store.settings.preview || s.hintsLeft === Infinity) boardView.showPreview(s.state);
   showFailBanner();
 }
 
@@ -782,7 +793,7 @@ function backToMenu() {
   // 遊戲畫面一定是從選單進來的：上一頁就是對應的選關／難度清單
   if (navDepth > 1) { history.back(); return; }
   const s = session;
-  if (s && s.mode === 'campaign') go('levels', { world: s.world, seg: Math.floor((s.n - 1) / 10) });
+  if (s && s.mode === 'campaign') go('levels', { world: s.world, seg: segOf(s.n) });
   else go(s ? s.mode : 'home');
 }
 
@@ -803,13 +814,13 @@ function onWin() {
   const extra = [];
   let isBest = false;
   if (s.mode === 'campaign') {
-    const wasWorldOpen = s.world < 6 && worldUnlocked(s.world + 1);
+    const wasWorldOpen = s.world < WORLDS.length && worldUnlocked(s.world + 1);
     const r = store.recordLevel(s.levelData.id, steps, stars);
     isBest = r.isBest;
-    if (s.levelData.boss && store.giveSticker(s.world, Math.floor((s.n - 1) / 10))) {
-      extra.push(`<div class="res-sticker">${sticker(s.world, Math.floor((s.n - 1) / 10), true, 72)}<b>${t('result.sticker')}</b></div>`);
+    if (s.levelData.boss && store.giveSticker(s.world, segOf(s.n))) {
+      extra.push(`<div class="res-sticker">${sticker(s.world, segOf(s.n), true, 72)}<b>${t('result.sticker')}</b></div>`);
     }
-    if (s.world < 6 && !wasWorldOpen && worldUnlocked(s.world + 1)) extra.push(`<p class="res-note">${t('result.worldOpen', { world: t('world.' + (s.world + 1)) })}</p>`);
+    if (s.world < WORLDS.length && !wasWorldOpen && worldUnlocked(s.world + 1)) extra.push(`<p class="res-note">${t('result.worldOpen', { world: t('world.' + (s.world + 1)) })}</p>`);
   } else if (s.mode === 'random') {
     if (!s.replay) store.randomClear(s.diff); // 重玩同一題不重複計數
     extra.push(`<p class="res-note">${t('result.streak', { n: store.random.streak })}</p>`);
@@ -826,7 +837,7 @@ function onWin() {
     const body = h('div', { class: 'result' });
     const titleId = 'res-title';
     const card = h('div', { class: 'res-card', 'data-result-share': '', 'aria-labelledby': titleId });
-    const label = s.mode === 'campaign' ? `${t('world.' + s.world)}・${t('game.level', { n: s.n })}` : `${t(s.mode === 'daily' ? 'daily.title' : 'random.title')}・${t('diff.' + s.diff)}${s.mode === 'daily' ? '・' + s.day : ''}`;
+    const label = s.mode === 'campaign' ? `${worldLabel(s.world)}・${t('game.level', { n: s.n })}` : `${t(s.mode === 'daily' ? 'daily.title' : 'random.title')}・${t('diff.' + s.diff)}${s.mode === 'daily' ? '・' + s.day : ''}`;
     card.innerHTML = `<div class="res-stamp">${stampShape(1, 70)}</div>
       <h2 id="${titleId}" class="res-title">${t('result.clear')}</h2>
       <p class="res-label">${label}</p>
@@ -843,7 +854,7 @@ function onWin() {
       return b;
     };
     if (s.mode === 'campaign') {
-      const next = s.n < 50 ? s.n + 1 : null;
+      const next = s.n < PER_WORLD ? s.n + 1 : null;
       if (next) mk('primary', 'result.next', 'arrowUp', () => startCampaign(s.world, next)).setAttribute('data-autofocus', '');
       mk(next ? '' : 'primary', 'result.again', 'restart', () => startCampaign(s.world, s.n));
       mk('', 'result.levels', 'grid', () => backToMenu());

@@ -1,5 +1,8 @@
 // 本機紀錄（localStorage，全部 try/catch，壞掉或被停用也能玩）
+import { PER_WORLD } from './campaign.js';
+
 const KEY = 'dicestamp:v1';
+const CAMPAIGN = 2; // 闖關題目的版本：1＝舊 300 關，2＝500 關（5 段難度各 100 關）
 
 export const DEFAULT_SETTINGS = {
   bgm: true, bgmVol: 0.5, sfx: true, sfxVol: 0.8,
@@ -9,6 +12,7 @@ export const DEFAULT_SETTINGS = {
 function blank() {
   return {
     settings: { ...DEFAULT_SETTINGS },
+    campaign: CAMPAIGN,
     levels: {},          // '1-1': { stars, best }
     stickers: {},        // '1-0': true（世界-段）
     random: { cleared: {}, streak: 0, bestStreak: 0 },
@@ -24,6 +28,13 @@ function load() {
     if (!raw) return blank();
     const d = JSON.parse(raw);
     const b = blank();
+    // 舊 300 關的題目已經換掉，成績對不上新關卡：移到 oldCampaign 保存，闖關從頭開始
+    if (d.campaign !== CAMPAIGN) {
+      d.oldCampaign = { levels: d.levels || {}, stickers: d.stickers || {} };
+      d.levels = {};
+      d.stickers = {};
+      d.campaign = CAMPAIGN;
+    }
     return {
       ...b, ...d,
       settings: { ...b.settings, ...(d.settings || {}) },
@@ -60,7 +71,7 @@ export const store = {
   },
   worldStars(world) {
     let s = 0, c = 0;
-    for (let n = 1; n <= 50; n++) {
+    for (let n = 1; n <= PER_WORLD; n++) {
       const r = data.levels[`${world}-${n}`];
       if (r) { s += r.stars; c++; }
     }

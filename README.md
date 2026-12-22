@@ -2,7 +2,7 @@
 
 單機益智解謎小遊戲：在格子地板上翻滾骰子，讓沾了顏料的那一面壓在每個虛線圈上，把印章蓋滿就過關。
 
-- 闖關：6 個世界 × 50 關＝300 關（每 10 關一個大印章關，可收集 30 張動物貼紙）
+- 闖關：5 個世界＝5 段難度（幼幼班、簡單、普通、困難、神話），各 100 關，共 500 關（每 10 關一個大印章關，可收集 50 張動物貼紙）
 - 隨機挑戰：幼幼班／簡單／普通／困難／神話五段難度，無限出題
 - 每一關都會計時（每 10ms 跳一次，顯示到 0.01 秒）；只供參考、不影響星等，暫停或開設定時會停住，重來會歸零
 - 每日挑戰：台北時間切日，每天五段難度各一題，全世界同一題
@@ -20,10 +20,8 @@ npm start            # http://localhost:3140（Windows 可直接按 啟動遊戲
 ## 測試
 
 ```bash
-npm test             # 規則單元測試＋300 關逐關照解答走一次＋隨機出題抽測
+npm test             # 規則單元測試＋500 關逐關照解答走一次＋隨機出題抽測
 ```
-
-畫面巡檢（需要 Python Playwright 與 Chrome）：`python3 scripts/rwd-audit.py 輸出資料夾 zh-TW`，會依手機直橫、平板直橫、桌機五種尺寸截下首頁、世界、選關、隨機、每日、紀錄、教學、遊戲、設定、結算畫面，並列出超出畫面或撞到右上角按鈕的元素。
 
 ## 關卡
 
@@ -49,10 +47,14 @@ public/
   js/i18n.js  js/locales.js  js/locales-cn.js（由 scripts/gen-zh-cn.py 轉出）
   js/audio.js       Web Audio 即時合成音效與音樂（沒有外部音檔）
   js/storage.js     本機紀錄
-  data/levels/      闖關 300 關
-scripts/  gen-levels.js  gen-zh-cn.py  inject-seo.cjs  rwd-audit.py
+  data/levels/      闖關 500 關
+scripts/  gen-levels.js  gen-zh-cn.py  inject-seo.cjs
 tests/    rules.test.js  levels.test.js
 ```
+
+## 首頁廣告
+
+正式網站的首頁會載入根網站共用的 `/game-menu-ads.js`，廣告接在選單下方（`.home-in`），離開首頁就移除；選擇器登記在 `pjh-eric.github.io` repo 的允許清單。本機不會載入。
 
 ## 部署
 

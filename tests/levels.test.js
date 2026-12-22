@@ -2,18 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseLevel, createState, move } from '../public/js/rules.js';
+import { WORLDS, PER_WORLD, SEG_SIZE, TOTAL_LEVELS, WORLD_DIFF, STEP_RANGE } from '../public/js/campaign.js';
 import { generateByDifficulty, DIFFICULTIES } from '../public/js/generator.js';
 
 const ROOT = new URL('../public/data/levels/', import.meta.url);
 
-for (let w = 1; w <= 6; w++) {
-  test(`世界 ${w}：50 關都存在、解答照走一定過關、步數等於最佳解`, () => {
+test('闖關共 500 關，每個世界對應一段難度且步數範圍不重疊', () => {
+  assert.equal(TOTAL_LEVELS, 500);
+  assert.deepEqual(WORLDS.map(w => WORLD_DIFF[w]), DIFFICULTIES);
+  for (let i = 1; i < DIFFICULTIES.length; i++) assert.ok(STEP_RANGE[DIFFICULTIES[i]][0] > STEP_RANGE[DIFFICULTIES[i - 1]][1]);
+});
+
+for (const w of WORLDS) {
+  test(`世界 ${w}：100 關都存在、難度正確、解答照走一定過關、步數等於最佳解`, () => {
     const levels = JSON.parse(fs.readFileSync(new URL(`world${w}.json`, ROOT), 'utf8'));
-    assert.equal(levels.length, 50);
+    assert.equal(levels.length, PER_WORLD);
+    const [lo, hi] = STEP_RANGE[WORLD_DIFF[w]];
     const seen = new Set();
     levels.forEach((lv, i) => {
       assert.equal(lv.id, `${w}-${i + 1}`);
-      assert.equal(lv.boss, (i + 1) % 10 === 0);
+      assert.equal(lv.boss, (i + 1) % SEG_SIZE === 0);
+      assert.ok(lv.optimal >= lo && lv.optimal <= hi, `${lv.id} 步數 ${lv.optimal} 不在難度範圍`);
       const key = lv.grid.join('/');
       assert.ok(!seen.has(key), `${lv.id} 盤面重複`);
       seen.add(key);

@@ -132,8 +132,7 @@ export const WORLD_THEME = {
   2: { name: 'snow', bg: '#d9ecfa', bg2: '#c3dff4', tile: '#f7fbff', tile2: '#eaf3fb', edge: '#a8c6de', rock: '#8798aa', accent: '#3d84c4' },
   3: { name: 'candy', bg: '#ffd9e4', bg2: '#ffc6d6', tile: '#fff1f5', tile2: '#ffe3ec', edge: '#e79ab2', rock: '#c27b9b', accent: '#d64f86' },
   4: { name: 'forest', bg: '#8fbf8a', bg2: '#77ad72', tile: '#cfe4b8', tile2: '#bfd9a5', edge: '#5f8d4f', rock: '#7a6a58', accent: '#2f6b3a' },
-  5: { name: 'bath', bg: '#cdeff3', bg2: '#b5e4ea', tile: '#ffffff', tile2: '#e9f7fa', edge: '#8ccfd8', rock: '#9fb4bb', accent: '#1f9bb0' },
-  6: { name: 'space', bg: '#2b2350', bg2: '#221b42', tile: '#5b5490', tile2: '#4e4882', edge: '#8c84d6', rock: '#8a83a8', accent: '#b89cff' }
+  5: { name: 'bath', bg: '#cdeff3', bg2: '#b5e4ea', tile: '#ffffff', tile2: '#e9f7fa', edge: '#8ccfd8', rock: '#9fb4bb', accent: '#1f9bb0' }
 };
 
 // 世界卡片／首頁插畫
@@ -144,13 +143,12 @@ export function worldScene(id) {
     2: `<path d="M0 64 L40 30 L70 56 L110 18 L150 54 L200 34 V100 H0Z" fill="#fff"/><g fill="#fff">${[20, 60, 120, 170, 90].map((x, i) => `<circle cx="${x}" cy="${12 + (i * 9) % 30}" r="3"/>`).join('')}</g>`,
     3: `<g>${[30, 80, 130, 175].map((x, i) => `<circle cx="${x}" cy="${68 - i % 2 * 8}" r="16" fill="${['#ff8fb1', '#ffd166', '#8fd6ff', '#b69cff'][i]}"/><path d="M${x} ${84 - i % 2 * 8} v16" stroke="#fff" stroke-width="4"/>`).join('')}</g>`,
     4: `<g fill="#3f7a3a">${[20, 60, 110, 160, 190].map(x => `<path d="M${x} 20 L${x + 22} 80 H${x - 22}Z"/>`).join('')}</g><g fill="#6a4a2f">${[20, 60, 110, 160, 190].map(x => `<rect x="${x - 3}" y="80" width="6" height="14"/>`).join('')}</g>`,
-    5: `<g fill="#fff" opacity=".9">${[[30, 60, 12], [60, 40, 8], [120, 70, 16], [160, 36, 10], [180, 70, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><path d="M0 84 Q50 74 100 84 T200 84 V100 H0Z" fill="#7fd0f0"/>`,
-    6: `<g fill="#fff">${[[20, 20], [60, 50], [100, 14], [150, 40], [180, 16], [40, 80], [130, 82]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join('')}</g><circle cx="150" cy="70" r="20" fill="#ff9a62"/><ellipse cx="150" cy="70" rx="32" ry="7" fill="none" stroke="#ffd2a8" stroke-width="3"/>`
+    5: `<g fill="#fff" opacity=".9">${[[30, 60, 12], [60, 40, 8], [120, 70, 16], [160, 36, 10], [180, 70, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><path d="M0 84 Q50 74 100 84 T200 84 V100 H0Z" fill="#7fd0f0"/>`
   }[id];
   return `<svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="100" fill="${t.bg}"/>${deco}</svg>`;
 }
 
-// 大印章收集貼紙：六種動物
+// 大印章收集貼紙：六種動物，第 7 段起是金框版
 const ANIMALS = ['cat', 'dog', 'rabbit', 'bear', 'penguin', 'frog'];
 export function sticker(world, seg, unlocked = true, size = 64) {
   const kind = ANIMALS[(world - 1 + seg) % 6];
@@ -172,8 +170,9 @@ export function sticker(world, seg, unlocked = true, size = 64) {
   const mouth = kind === 'penguin'
     ? `<path d="M44 62 L56 62 L50 70 Z" fill="#f5a623"/>`
     : `<ellipse cx="50" cy="64" rx="4" ry="3" fill="#3b2a20"/><path d="M42 70 Q50 76 58 70" stroke="#3b2a20" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  const gold = seg >= ANIMALS.length;
   const cheeks = `<circle cx="30" cy="66" r="5" fill="#ff8fa3" opacity=".55"/><circle cx="70" cy="66" r="5" fill="#ff8fa3" opacity=".55"/>`;
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${t.tile}" stroke="${t.accent}" stroke-width="4"/>${face}${eyes}${mouth}${cheeks}</svg>`;
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="${gold ? '#ffe9a8' : t.tile}" stroke="${gold ? '#e0a100' : t.accent}" stroke-width="${gold ? 7 : 4}"/>${face}${eyes}${mouth}${cheeks}</svg>`;
 }
 
 export function logoSvg() {
