@@ -12,6 +12,7 @@ export const ZH_CN = {
  "home.records": "我的纪录",
  "home.howto": "怎么玩",
  "home.lobby": "回游戏大厅",
+ "home.sponsor": "赞助",
  "common.back": "返回",
  "common.close": "关闭",
  "common.settings": "设置",

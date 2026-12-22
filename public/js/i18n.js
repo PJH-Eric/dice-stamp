@@ -4,6 +4,37 @@ import { ZH_CN } from './locales-cn.js';
 const DICTS = { 'zh-TW': ZH_TW, 'zh-CN': ZH_CN, en: EN };
 export const LANGS = ['zh-TW', 'zh-CN', 'en'];
 let lang = 'zh-TW';
+// 和遊戲大廳、其他遊戲共用同一個語言設定
+const SHARED_KEY = 'game-island-lang';
+const SHARED = { 'zh-TW': 'zh-Hant', 'zh-CN': 'zh-Hans', en: 'en' };
+function normalize(v) {
+  const s = String(v || '').toLowerCase().replace(/_/g, '-');
+  if (s === 'en' || s.startsWith('en-')) return 'en';
+  if (s.startsWith('zh')) return /^zh-(hans|cn|sg)/.test(s) ? 'zh-CN' : 'zh-TW';
+  return null;
+}
+// 共用的 GA4 程式從這裡讀目前語言
+if (typeof window !== 'undefined') window.I18N = { get lang() { return SHARED[lang]; } };
+
+// 玩家自己選語言時才寫入共用設定
+export function shareLang(next) {
+  try { localStorage.setItem(SHARED_KEY, SHARED[next]); } catch (e) { /* 存不了也不影響遊玩 */ }
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has('lang')) {
+      u.searchParams.set('lang', SHARED[next]);
+      history.replaceState(history.state, '', u);
+    }
+  } catch (e) { /* 沒有網址就略過 */ }
+}
+
+export function sharedLang() {
+  try {
+    const q = normalize(new URLSearchParams(location.search).get('lang'));
+    if (q) return q;
+  } catch (e) { /* 沒有網址就略過 */ }
+  try { return normalize(localStorage.getItem(SHARED_KEY)); } catch (e) { return null; }
+}
 const listeners = new Set();
 
 export function t(key, vars) {
@@ -30,11 +61,13 @@ export function applyDom(root) {
   root.querySelectorAll('[data-i18n-content]').forEach(el => { el.setAttribute('content', t(el.dataset.i18nContent)); });
   if (root === document) {
     const title = t('app.title');
-    document.title = title + (lang === 'en' ? ' | Free dice puzzle game' : '｜免費骰子益智解謎');
+    document.title = title + (lang === 'en' ? ' | Free dice puzzle game' : lang === 'zh-CN' ? '｜免费骰子益智解谜・手机平板都能玩' : '｜免費骰子益智解謎・手機平板都能玩');
   }
 }
 
 export function detectLang(saved) {
+  const shared = sharedLang();
+  if (shared) return shared;
   if (saved && DICTS[saved]) return saved;
   const nav = (navigator.language || '').toLowerCase();
   if (nav.startsWith('zh-cn') || nav.startsWith('zh-sg') || nav === 'zh-hans') return 'zh-CN';

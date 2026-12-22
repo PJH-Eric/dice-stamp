@@ -6,5 +6,8 @@
   "lobbyUrl": "https://pjh-eric.github.io/game-lobby/",
   "googleSiteVerification": "",
   "genre": "益智",
-  "players": "1"
+  "players": "1",
+  "iconUrl": "https://pjh-eric.github.io/dice-stamp/favicon-96.png",
+  "ogImage": "https://pjh-eric.github.io/dice-stamp/assets/images/seo.webp",
+  "ogImageAlt": "骰子蓋印章｜沾了紅色貓掌與藍色星星顏料的骰子，在草地格子盤面上蓋印章"
 }

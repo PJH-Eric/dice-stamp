@@ -21,7 +21,7 @@
 ## 慣例（沿用 Eric 其他小遊戲）
 
 - 介面、註解、commit 訊息、文件一律繁體中文；commit 用 Conventional Commits，每個階段驗證通過後一個 commit。
-- 只做本機 commit，沒有要求不要 push、不要部署、不要建 GitHub repo。
+- 已部署到 https://pjh-eric.github.io/dice-stamp/（repo `PJH-Eric/dice-stamp`）；推送 `main` 就會自動發布，所以沒有要求不要 push。
 - 美術全部自繪 SVG，不用 emoji；所有可見元件用 `public/js/ui.js` 的自訂元件（Modal、自繪捲軸、開關、滑桿、下拉選單），不用原生 `<select>`、原生捲軸。
 - RWD 驗收優先序：平板 > 桌機 > 手機，五種尺寸（手機直／橫、平板直／橫、桌機）都要看過，中英文都要驗。
 - 遊戲畫面左側資訊欄要小、盤面盡量大；手機與平板（觸控）預設顯示方向舵，直向放盤面下方、橫向放右下角並讓盤面往左讓位，不可遮住盤面。

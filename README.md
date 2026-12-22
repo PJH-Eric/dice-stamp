@@ -54,9 +54,13 @@ scripts/  gen-levels.js  gen-zh-cn.py  inject-seo.cjs  rwd-audit.py
 tests/    rules.test.js  levels.test.js
 ```
 
-## 部署（尚未部署，只做本機 git）
+## 部署
 
-純靜態網站，`public/` 整個放上 GitHub Pages 即可。部署前執行 `node scripts/inject-seo.cjs` 注入 SEO 標籤與 GA4（量測 ID 由環境變數 `GA_MEASUREMENT_ID` 提供，預設沿用共用 ID）；GA4 只在正式網址 `pjh-eric.github.io` 才會載入。
+正式網址：https://pjh-eric.github.io/dice-stamp/
+
+推送到 `main` 後，`.github/workflows/pages.yml` 會先跑 `npm test`，再執行 `node scripts/inject-seo.cjs` 注入 SEO 標籤與 GA4，最後把 `public/` 發到 GitHub Pages。GA4 量測 ID 可用 repository variable `GA_MEASUREMENT_ID` 覆蓋，沒設定時沿用共用 ID；只在正式網址 `pjh-eric.github.io` 才會載入。注入結果只在部署產物裡，不要把注入後的 `index.html` commit 回來。
+
+語言設定和遊戲大廳共用（localStorage `game-island-lang`，也接受網址 `?lang=en`）。
 
 ## 共用元件與授權
 

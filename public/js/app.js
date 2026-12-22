@@ -5,12 +5,13 @@ import { DIFFICULTIES } from './generator.js';
 import {
   icon, starIcon, dieFace, worldScene, sticker, logoSvg, tileSvg, stampShape, WORLD_THEME, INK
 } from './art.js';
-import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom } from './i18n.js';
+import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom, shareLang } from './i18n.js';
 import { store, taipeiDay, dpadOn } from './storage.js';
 import { unlockAudio, sfx, setAudioSettings, playBgm, stopBgm } from './audio.js';
 import { $, h, scrollArea, openModal, anyModalOpen, closeAllModals, switchControl, sliderControl, dropdown, closeDropdowns, toast } from './ui.js';
 
 const LOBBY_URL = 'https://pjh-eric.github.io/game-lobby/';
+const SPONSOR_URL = 'https://portaly.cc/pjh-eric/support';
 const WORLDS = [1, 2, 3, 4, 5, 6];
 const GA = () => window.GameAnalytics;
 
@@ -84,6 +85,7 @@ const langShort = () => ({ 'zh-TW': '繁', 'zh-CN': '简', en: 'EN' }[getLang()]
 
 function changeLang(l) {
   store.setSetting('lang', l);
+  shareLang(l);
   setLang(l);
 }
 
@@ -148,7 +150,11 @@ function header(titleKey, backTo, extra = '') {
 function renderHome() {
   const s = h('section', { class: 'screen home' });
   const lobby = h('a', { class: 'lobby-btn', href: LOBBY_URL }, icon('home', 20) + `<span>${t('home.lobby')}</span>`);
-  s.appendChild(lobby);
+  const sponsor = h('a', { class: 'lobby-btn sponsor-btn', href: SPONSOR_URL, target: '_blank', rel: 'noopener noreferrer', 'aria-label': t('home.sponsor') }, icon('heart', 20) + `<span>${t('home.sponsor')}</span>`);
+  lobby.setAttribute('aria-label', t('home.lobby'));
+  const links = h('div', { class: 'home-links' });
+  links.append(lobby, sponsor);
+  s.appendChild(links);
   const hero = h('div', { class: 'hero' });
   hero.innerHTML = `${logoSvg()}<h1 class="title">${t('app.title')}</h1><p class="tagline">${t('app.tagline')}</p>`;
   s.appendChild(hero);
