@@ -123,6 +123,8 @@ export function openModal({ title, body, footer, onClose, className = '', closab
   return api;
 }
 
+export function closeAllModals(reason) { [...modalStack].reverse().forEach(m => m.close(reason)); }
+
 export function anyModalOpen() { return modalStack.length > 0; }
 
 // ---- 開關 ----

@@ -19,6 +19,14 @@ export function unlockAudio() {
   if (bgmWanted) startLoop();
 }
 
+// 切到別的分頁或鎖螢幕時安靜下來
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend(); else ctx.resume();
+  });
+}
+
 export function setAudioSettings(s) {
   settings = { ...settings, ...s };
   applyVolumes();

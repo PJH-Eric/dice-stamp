@@ -8,7 +8,7 @@ import {
 import { t, setLang, getLang, onLang, LANGS, detectLang, applyDom } from './i18n.js';
 import { store, taipeiDay, dpadOn } from './storage.js';
 import { unlockAudio, sfx, setAudioSettings, playBgm, stopBgm } from './audio.js';
-import { $, h, scrollArea, openModal, anyModalOpen, switchControl, sliderControl, dropdown, closeDropdowns, toast } from './ui.js';
+import { $, h, scrollArea, openModal, anyModalOpen, closeAllModals, switchControl, sliderControl, dropdown, closeDropdowns, toast } from './ui.js';
 
 const LOBBY_URL = 'https://pjh-eric.github.io/game-lobby/';
 const WORLDS = [1, 2, 3, 4, 5, 6];
@@ -36,6 +36,13 @@ function work(msg) {
       pending.delete(e.data.id);
       e.data.ok ? p.resolve(e.data) : p.reject(new Error(e.data.error));
     };
+    // 執行緒本身掛掉時，讓等待中的請求全部失敗，下次再重開一個
+    worker.onerror = () => {
+      worker.terminate();
+      worker = null;
+      for (const p of pending.values()) p.reject(new Error('worker'));
+      pending.clear();
+    };
   }
   const id = ++reqId;
   return new Promise((resolve, reject) => {
@@ -47,6 +54,7 @@ function work(msg) {
 async function loadWorld(w) {
   if (!levelCache[w]) {
     const res = await fetch(`data/levels/world${w}.json`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     levelCache[w] = await res.json();
   }
   return levelCache[w];
@@ -85,7 +93,7 @@ onLang(() => {
 });
 
 // ---------- 畫面切換 ----------
-let navDepth = 0;          // 首頁之上疊了幾層畫面
+let navDepth = 0;          // 首頁之上疊了幾層畫面（也存在 history.state.depth，上一頁／下一頁才分得出來）
 let lastCampaign = null;   // 離開關卡時記住在第幾段，回選關時停在那一段
 
 function go(name, args = {}, push = true) {
@@ -93,22 +101,21 @@ function go(name, args = {}, push = true) {
   if (screen === 'game' && name !== 'game') leaveGame();
   screen = name;
   screenArgs = args;
-  if (push) { history.pushState({ screen: name, args }, ''); navDepth++; }
+  if (push) { navDepth++; history.pushState({ screen: name, args, depth: navDepth }, ''); }
   rerender();
   GA() && GA().pageView(name);
 }
 
 window.addEventListener('popstate', e => {
   const st = e.state;
-  if (resultModal) resultModal.close('nav');
-  if (pauseModal) pauseModal.close('nav');
+  closeAllModals('nav');
   closeDropdowns();
-  if (screen === 'home' || !st || st.root) {
+  if (!st || st.root) {
     // 首頁按上一頁：回遊戲大廳
     location.href = LOBBY_URL;
     return;
   }
-  navDepth = st.screen === 'home' ? 0 : Math.max(0, navDepth - 1);
+  navDepth = st.depth || 0;
   let args = st.args || {};
   if (st.screen === 'levels' && lastCampaign && lastCampaign.world === args.world) args = { ...args, seg: lastCampaign.seg };
   if (st.screen === 'game' && !session) { history.back(); return; }
@@ -213,7 +220,8 @@ function renderLevels({ world, seg = 0 }) {
     tb.addEventListener('click', () => {
       sfx('click');
       screenArgs = { world, seg: i };
-      history.replaceState({ screen: 'levels', args: screenArgs }, '');
+      history.replaceState({ screen: 'levels', args: screenArgs, depth: navDepth }, '');
+      lastCampaign = null;
       rerender();
     });
     tabs.appendChild(tb);
@@ -347,14 +355,22 @@ function netSvg(at, ink) {
     const x = 20 + cx * S, y = 4 + cy * S;
     out += `<g transform="translate(${x} ${y})"><rect x="0" y="0" width="${S - 3}" height="${S - 3}" rx="6" fill="#fffaf0" stroke="#3b2a20" stroke-opacity=".35" stroke-width="1.5"/><svg width="${S - 3}" height="${S - 3}" viewBox="0 0 100 100">${dieFace(pip, ink[pip]).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>${slot === 'U' ? `<rect x="-1" y="-1" width="${S - 1}" height="${S - 1}" rx="7" fill="none" stroke="#3b2a20" stroke-width="2.4"/>` : ''}${slot === 'D' ? `<rect x="-1" y="-1" width="${S - 1}" height="${S - 1}" rx="7" fill="none" stroke="${ink[pip] ? INK[ink[pip]] : '#9b8a78'}" stroke-width="2.4" stroke-dasharray="4 3"/>` : ''}</g>`;
   }
-  const lab = (slot, x, y) => `<text x="${x}" y="${y}" class="net-lab" text-anchor="middle">${t('game.dir' + slot)}</text>`;
-  out += lab('N', 20 + S * 2 + 12, 4 + S * 0.6) + lab('W', 10, 4 + S * 1.6) + lab('E', 20 + S * 3 + 10, 4 + S * 1.6) + lab('S', 20 + S * 2 + 12, 4 + S * 2.6) + lab('D', 20 + S * 2 + 12, 4 + S * 3.6) + lab('U', 20 + S * 0.5 - 4, 4 + S * 0.6);
+  const lab = (slot, x, y, anchor = 'middle') => `<text x="${x}" y="${y}" class="net-lab" text-anchor="${anchor}">${t('game.dir' + slot)}</text>`;
+  out += lab('N', 20 + S * 2 + 4, 4 + S * 0.6, 'start') + lab('W', 10, 4 + S * 1.6) + lab('E', 20 + S * 3 + 10, 4 + S * 1.6) + lab('S', 20 + S * 2 + 4, 4 + S * 2.6, 'start') + lab('D', 20 + S * 2 + 4, 4 + S * 3.6, 'start') + lab('U', 20 + S * 0.35, 4 + S * 0.45);
+  // 「上」的標籤離中央格較遠，用一條短線指過去
+  out += `<path d="M${20 + S * 0.62} ${4 + S * 0.55} L${20 + S - 1} ${4 + S - 1}" stroke="#3b2a20" stroke-width="2" stroke-linecap="round"/>`;
   return out + '</svg>';
 }
 
 // ---------- 開局 ----------
 async function startCampaign(world, n) {
-  const levels = await loadWorld(world);
+  let levels;
+  try {
+    levels = await loadWorld(world);
+  } catch (e) {
+    toast(t('common.loadFail'));
+    return;
+  }
   const lv = levels[n - 1];
   session = {
     mode: 'campaign', world, n, levelData: lv, diff: null,
@@ -366,15 +382,18 @@ async function startCampaign(world, n) {
 async function startGenerated(mode, diff, seed, day) {
   // 先切到遊戲畫面顯示「產生題目中」
   session = { mode, diff, seed, day, world: 1 + (DIFFICULTIES.indexOf(diff) % 6), levelData: null, loading: true };
+  const own = session;
   if (screen !== 'game') go('game', { mode }); else rerender();
   try {
     const { level } = await work({ type: 'generate', diff, seed });
-    if (!session || session.seed !== seed) return;
+    if (session !== own) return;
     session.levelData = level;
     session.loading = false;
     beginSession(false);
   } catch (e) {
-    toast('Error: ' + e.message);
+    if (session !== own) return;
+    toast(t('common.loadFail'));
+    backToMenu();
   }
 }
 
@@ -384,6 +403,7 @@ function beginSession(navigate = true) {
   s.state = createState(s.board);
   s.history = [];
   s.usedHint = false;
+  s.hinting = false;
   s.hintsLeft = s.diff === 'tiny' ? Infinity : 3;
   s.busy = false;
   s.queued = null;
@@ -395,7 +415,7 @@ function beginSession(navigate = true) {
 }
 
 function leaveGame() {
-  if (session && session.mode === 'random' && !session.finished) store.randomBreak();
+  if (session && session.mode === 'random' && !session.finished && !session.loading && !session.replay) store.randomBreak();
   if (session && session.mode === 'campaign') lastCampaign = { world: session.world, seg: Math.floor((session.n - 1) / 10) };
   session = null;
   boardView = null;
@@ -412,7 +432,7 @@ function renderGame() {
     : `<b>${t(s.mode === 'daily' ? 'daily.title' : 'random.title')}</b><span>${t('diff.' + s.diff)}${s.mode === 'daily' ? '・' + s.day : ''}</span>`;
   const top = h('div', { class: 'g-top' });
   const back = h('button', { class: 'icon-btn back-btn', 'aria-label': t('game.pause') }, icon('pause'));
-  back.addEventListener('click', () => { sfx('click'); openPause(); });
+  back.addEventListener('click', () => { sfx('click'); if (session && session.loading) backToMenu(); else openPause(); });
   top.appendChild(back);
   top.appendChild(h('div', { class: 'g-title' }, titleText));
   top.appendChild(h('div', { class: 'g-stats', 'aria-live': 'polite' }));
@@ -448,19 +468,17 @@ function renderGame() {
     acts.querySelectorAll('button').forEach(b => { b.disabled = true; });
     return;
   }
-  boardView = new BoardView(boardRoot);
-  boardView.reduceMotion = store.settings.reduceMotion;
-  requestAnimationFrame(() => {
-    boardView.build(s.board, s.state, s.world);
-    refreshHud();
-  });
+  const view = boardView = new BoardView(boardRoot);
+  view.reduceMotion = store.settings.reduceMotion;
+  view.build(s.board, s.state, s.world); // 立即建好，避免盤面還沒出來就收到操作
+  refreshHud();
   bindBoardInput(stage);
   playBgm(s.world);
 }
 
 function refreshHud() {
   const s = session;
-  if (!s || !boardView || screen !== 'game') return;
+  if (!s || s.loading || !boardView || screen !== 'game') return;
   const stats = $('.g-stats');
   const done = countBits(s.state.mask);
   if (stats) {
@@ -474,7 +492,7 @@ function refreshHud() {
   if (undoB) undoB.disabled = !s.history.length;
   if (rsB) rsB.disabled = !s.history.length;
   if (hintB) {
-    hintB.disabled = s.hintsLeft <= 0 || s.state.status !== 'playing';
+    hintB.disabled = s.hinting || s.hintsLeft <= 0 || s.state.status !== 'playing';
     hintB.querySelector('span').textContent = s.hintsLeft === Infinity ? t('game.hint') : t('game.hintLeft', { n: s.hintsLeft });
   }
   if (store.settings.preview || s.diff === 'tiny') boardView.showPreview(s.state);
@@ -488,7 +506,8 @@ function showFailBanner() {
   const old = $('.fail-banner');
   if (old) old.remove();
   if (!s || s.state.status !== 'failed') return;
-  const b = h('div', { class: 'fail-banner', role: 'alert' }, `<b>${t(s.state.fail === 'hole' ? 'game.failHole' : 'game.failCarpet')}</b><small>${t('game.failTip')}</small>`);
+  // 骰子在下半部時橫幅改放上面，才看得到失敗的位置
+  const b = h('div', { class: 'fail-banner' + (s.state.y >= s.board.h / 2 ? ' at-top' : ''), role: 'alert' }, `<b>${t(s.state.fail === 'hole' ? 'game.failHole' : 'game.failCarpet')}</b><small>${t('game.failTip')}</small>`);
   const row = h('div', { class: 'fb-row' });
   const u = h('button', { class: 'btn primary' }, icon('undo', 20) + `<span>${t('game.undo')}</span>`);
   u.addEventListener('click', undo);
@@ -511,7 +530,12 @@ function tryMove(dir) {
   boardView.clearHints();
   if (!r.moved) {
     s.busy = true;
-    boardView.animate(prev, r.events, prev, sfx).then(() => { s.busy = false; flushQueue(); });
+    boardView.animate(prev, r.events, prev, sfx).then(() => {
+      s.busy = false;
+      if (session !== s) return;
+      refreshHud(); // 撞牆後把方向預覽補回來
+      flushQueue();
+    });
     return;
   }
   s.history.push(prev);
@@ -539,7 +563,7 @@ function flushQueue() {
 
 function undo() {
   const s = session;
-  if (!s || !s.history.length || s.busy || s.state.status === 'won') return;
+  if (!s || s.loading || !s.history.length || s.busy || s.state.status === 'won') return;
   sfx('undo');
   s.state = s.history.pop();
   boardView.clearHints();
@@ -549,7 +573,7 @@ function undo() {
 
 function restart() {
   const s = session;
-  if (!s || s.busy || s.state.status === 'won') return;
+  if (!s || s.loading || s.busy || s.state.status === 'won') return;
   if (!s.history.length) return;
   sfx('undo');
   s.state = createState(s.board);
@@ -561,12 +585,14 @@ function restart() {
 
 async function hint() {
   const s = session;
-  if (!s || s.busy || s.hintsLeft <= 0 || s.state.status !== 'playing') return;
+  if (!s || s.loading || s.busy || s.hinting || s.hintsLeft <= 0 || s.state.status !== 'playing') return;
+  s.hinting = true;
   const hb = $('.b-hint');
   if (hb) { hb.disabled = true; hb.querySelector('span').textContent = t('game.solving'); }
   try {
     const st = cloneState(s.state);
     const { res } = await work({ type: 'solve', level: s.levelData, state: st });
+    s.hinting = false;
     if (session !== s || s.state.steps !== st.steps || s.state.x !== st.x || s.state.y !== st.y) { refreshHud(); return; }
     if (res.solvable && res.path.length) {
       if (s.hintsLeft !== Infinity) s.hintsLeft -= 1;
@@ -579,6 +605,7 @@ async function hint() {
       toast(t('game.failTip'));
     }
   } catch (e) {
+    s.hinting = false;
     refreshHud();
   }
 }
@@ -619,14 +646,14 @@ document.addEventListener('keydown', e => {
   if (screen !== 'game' || !session) return;
   const k = e.key.toLowerCase();
   const map = { arrowup: 'N', w: 'N', arrowdown: 'S', s: 'S', arrowleft: 'W', a: 'W', arrowright: 'E', d: 'E' };
+  // 瀏覽器快捷鍵（Ctrl+R、Ctrl+S…）不攔截，只留 Ctrl／Cmd+Z 撤銷
+  if ((e.ctrlKey || e.metaKey || e.altKey) && !(k === 'z' && !e.altKey)) return;
   if (map[k]) { e.preventDefault(); tryMove(map[k]); return; }
-  if (k === 'z' || (k === 'z' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); undo(); return; }
+  if (k === 'z') { e.preventDefault(); undo(); return; }
   if (k === 'r') { e.preventDefault(); restart(); return; }
   if (k === 'h') { e.preventDefault(); hint(); return; }
-  if (k === 'escape') { e.preventDefault(); openPause(); }
+  if (k === 'escape') { e.preventDefault(); if (session.loading) backToMenu(); else openPause(); }
 });
-
-window.addEventListener('resize', () => { if (boardView) boardView.layout(); });
 
 // ---------- 方向舵（手機用）：按住往一個方向推就滾，按著不放會連續滾 ----------
 function makeRudder() {
@@ -669,11 +696,15 @@ function makeRudder() {
   };
   const schedule = first => {
     clearTimeout(active.timer);
-    active.timer = setTimeout(() => { if (active) { fire(); schedule(false); } }, first ? 420 : 260);
+    active.timer = setTimeout(() => {
+      if (!wrap.isConnected) { stop(); return; } // 按著時換了畫面，不要繼續滾
+      if (active) { fire(); schedule(false); }
+    }, first ? 420 : 260);
   };
   wrap.addEventListener('pointerdown', e => {
     e.preventDefault();
     e.stopPropagation();
+    if (active) return; // 已經有一根手指按著
     unlockAudio();
     wrap.setPointerCapture(e.pointerId);
     active = { id: e.pointerId, dir: dirAt(e), timer: 0 };
@@ -691,19 +722,20 @@ function makeRudder() {
       if (d) { fire(); schedule(true); }
     }
   });
-  wrap.addEventListener('pointerup', stop);
-  wrap.addEventListener('pointercancel', stop);
-  wrap.addEventListener('lostpointercapture', stop);
+  const release = e => { if (active && e.pointerId === active.id) stop(); };
+  wrap.addEventListener('pointerup', release);
+  wrap.addEventListener('pointercancel', release);
+  wrap.addEventListener('lostpointercapture', release);
   return wrap;
 }
 
 // ---------- 暫停 ----------
 function openPause() {
-  if (!session || session.loading || anyModalOpen()) return;
+  if (!session || session.loading || session.finished || anyModalOpen()) return;
   const body = h('div', { class: 'pause-body' });
   const mk = (cls, key, ic, fn) => {
     const b = h('button', { class: 'btn ' + cls }, icon(ic, 20) + `<span>${t(key)}</span>`);
-    b.addEventListener('click', () => { sfx('click'); pauseModal.close('action'); fn(); });
+    b.addEventListener('click', () => { if (!pauseModal) return; sfx('click'); pauseModal.close('action'); fn(); });
     body.appendChild(b);
   };
   mk('primary', 'pause.resume', 'arrowUp', () => {});
@@ -746,7 +778,7 @@ function onWin() {
     }
     if (s.world < 6 && !wasWorldOpen && worldUnlocked(s.world + 1)) extra.push(`<p class="res-note">${t('result.worldOpen', { world: t('world.' + (s.world + 1)) })}</p>`);
   } else if (s.mode === 'random') {
-    store.randomClear(s.diff);
+    if (!s.replay) store.randomClear(s.diff); // 重玩同一題不重複計數
     extra.push(`<p class="res-note">${t('result.streak', { n: store.random.streak })}</p>`);
   } else if (s.mode === 'daily') {
     store.dailyClear(s.day, s.diff, steps);
@@ -757,6 +789,7 @@ function onWin() {
 
   setTimeout(() => {
     if (session !== s) return;
+    closeAllModals('nav');
     const body = h('div', { class: 'result' });
     const titleId = 'res-title';
     const card = h('div', { class: 'res-card', 'data-result-share': '', 'aria-labelledby': titleId });
@@ -772,7 +805,7 @@ function onWin() {
     const acts = h('div', { class: 'res-actions' });
     const mk = (cls, key, ic, fn) => {
       const b = h('button', { class: 'btn ' + cls }, icon(ic, 20) + `<span>${t(key)}</span>`);
-      b.addEventListener('click', () => { sfx('click'); resultModal.close('action'); fn(); });
+      b.addEventListener('click', () => { if (!resultModal) return; sfx('click'); resultModal.close('action'); fn(); });
       acts.appendChild(b);
       return b;
     };
@@ -783,7 +816,7 @@ function onWin() {
       mk('', 'result.levels', 'grid', () => backToMenu());
     } else if (s.mode === 'random') {
       mk('primary', 'result.newPuzzle', 'dice', () => startGenerated('random', s.diff, (Math.random() * 2 ** 31) >>> 0)).setAttribute('data-autofocus', '');
-      mk('', 'result.again', 'restart', () => { session = { ...s }; beginSession(false); });
+      mk('', 'result.again', 'restart', () => { session = { ...s, replay: true }; beginSession(false); });
       mk('', 'result.levels', 'list', () => backToMenu());
     } else {
       mk('primary', 'result.levels', 'calendar', () => backToMenu()).setAttribute('data-autofocus', '');
@@ -849,7 +882,7 @@ function boot() {
   document.body.classList.toggle('reduce-motion', store.settings.reduceMotion);
   mountChrome();
   history.replaceState({ root: true }, '');
-  history.pushState({ screen: 'home' }, '');
+  history.pushState({ screen: 'home', depth: 0 }, '');
   rerender();
   const unlock = () => { unlockAudio(); };
   document.addEventListener('pointerdown', unlock, { once: true });

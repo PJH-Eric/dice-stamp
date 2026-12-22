@@ -32,19 +32,20 @@ for (let w = 1; w <= 6; w++) {
   });
 }
 
-test('隨機出題：五段難度各抽數題都有解且步數在範圍內', () => {
-  const range = { tiny: [2, 5], easy: [5, 10], normal: [10, 16], hard: [16, 24], myth: [16, 40] };
-  for (const d of DIFFICULTIES) {
-    for (const seed of [1, 22, 333]) {
+// 每題各自一項測試，需要時可用 --test-name-pattern 分批平行跑
+const range = { tiny: [2, 5], easy: [5, 10], normal: [10, 16], hard: [16, 24], myth: [16, 40] };
+for (const d of DIFFICULTIES) {
+  for (const seed of [1, 22, 333]) {
+    test(`隨機出題 ${d}/${seed}：有解且步數在範圍內`, () => {
       const lv = generateByDifficulty(d, seed);
       assert.ok(lv && lv.optimal >= range[d][0] - 0 && lv.optimal <= range[d][1], `${d}/${seed} 步數 ${lv && lv.optimal}`);
       const board = parseLevel(lv);
       let s = createState(board);
       for (const dir of lv.solution) s = move(board, s, dir).state;
       assert.equal(s.status, 'won');
-    }
+    });
   }
-});
+}
 
 test('同一個種子產生同一題（每日挑戰全世界相同）', () => {
   const a = generateByDifficulty('normal', 20261221);

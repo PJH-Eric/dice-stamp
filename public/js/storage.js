@@ -90,7 +90,8 @@ export const store = {
     if (data.daily.done[k] != null) return false; // 只記第一次
     data.daily.done[k] = steps;
     const last = data.daily.lastDay;
-    if (last !== day) {
+    // 跨過午夜才完成昨天的題目時，不能把連續天數往回改
+    if (!last || day > last) {
       data.daily.streak = last && dayDiff(last, day) === 1 ? data.daily.streak + 1 : 1;
       data.daily.lastDay = day;
     }

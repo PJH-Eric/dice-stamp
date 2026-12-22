@@ -59,6 +59,8 @@ export class BoardView {
     this.opts = opts;
     this.reduceMotion = false;
     this.queue = Promise.resolve();
+    // 展開圖等內容填進來後舞台會變矮，不只視窗縮放時要重排
+    new ResizeObserver(() => this.layout()).observe(root);
   }
 
   build(board, state, world) {
@@ -160,18 +162,21 @@ export class BoardView {
     if (!this.board) return;
     const rect = this.root.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const tilt = 34 * Math.PI / 180;
     const { w, h } = this.board;
-    const byW = rect.width * 0.88 / w;
-    const byH = rect.height * 0.9 / (h * Math.cos(tilt) + 0.9);
-    const cell = Math.max(24, Math.floor(Math.min(byW, byH, 120)));
+    // 用和 CSS 相同的透視投影算出實際外框，取放得下的最大格子
+    let cell = 120, box;
+    for (; cell > 16; cell--) {
+      box = projectedBox(w, h, cell, rect.height);
+      if (box.width <= rect.width - 8 && box.bottom - box.top <= rect.height - 8) break;
+    }
+    this.scene.style.transform = `translateY(${Math.round((rect.height - box.top - box.bottom) / 2)}px)`;
     this.cell = cell;
     this.size = Math.round(cell * 0.84);
     this.root.style.setProperty('--cell', cell + 'px');
     this.root.style.setProperty('--die', this.size + 'px');
     this.plane.style.width = w * cell + 'px';
     this.plane.style.height = h * cell + 'px';
-    this.scene.style.perspective = Math.round(Math.max(w, h) * cell * 2.6 + 400) + 'px';
+    this.scene.style.perspective = perspectiveOf(w, h, cell) + 'px';
     const half = this.size / 2;
     for (let pip = 1; pip <= 6; pip++) {
       this.faceEls[pip].style.transform = css(faceMatrix(LOCAL_SLOT[pip], half));
@@ -408,6 +413,21 @@ export class BoardView {
       this.hintLayer.appendChild(el);
     }
   }
+}
+
+const perspectiveOf = (w, h, cell) => Math.round(Math.max(w, h) * cell * 2.6 + 400);
+
+// 盤面（含外框、厚度與最後一排的骰子高度）投影到畫面後的範圍
+// 數值要和 style.css 的 .scene（perspective-origin 50% 20%）與 .plane（34 度、上移 0.25 格）一致
+function projectedBox(w, h, cell, viewH) {
+  const P = perspectiveOf(w, h, cell), a = 34 * Math.PI / 180, oy = viewH * 0.2;
+  const at = (y, z) => {
+    const yy = y - cell * 0.25;
+    const k = P / (P - (yy * Math.sin(a) + z * Math.cos(a)));
+    return { k, y: oy + (viewH / 2 + yy * Math.cos(a) - z * Math.sin(a) - oy) * k };
+  };
+  const top = at(-h * cell / 2, cell), front = at((h / 2 + 0.14) * cell, 0), foot = at((h / 2 + 0.14) * cell, -0.3 * cell);
+  return { width: (w + 0.28) * cell * front.k, top: Math.min(top.y, at(-(h / 2 + 0.14) * cell, 0).y), bottom: Math.max(front.y, foot.y) };
 }
 
 function tileClass(ch) {

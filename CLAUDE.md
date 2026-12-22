@@ -5,7 +5,7 @@
 ## 常用指令
 
 - `npm start`：本機靜態伺服器 http://localhost:3140（Windows 可按 `啟動遊戲.bat`）
-- `npm test`：規則單元測試＋300 關逐關照解答重走＋隨機出題抽測（約 1 分鐘）
+- `npm test`：規則單元測試＋300 關逐關照解答重走＋隨機出題抽測（約 10 秒）
 - `node scripts/gen-levels.js [世界編號...]`：重產闖關關卡（世界 5、6 很慢，全部約 40 分鐘；沒必要不要重跑）
 - `python scripts/gen-zh-cn.py`：改完 `public/js/locales.js` 的繁中後，重新轉出簡中 `locales-cn.js`（需要 `opencc-python-reimplemented`）
 - `python scripts/rwd-audit.py 輸出資料夾 zh-TW`：五種尺寸全畫面截圖巡檢（需要 Python Playwright 與 Chrome）
@@ -13,7 +13,7 @@
 ## 架構重點
 
 - `public/js/rules.js` 是唯一的規則來源（翻滾、蓋章、六種地形、星等），瀏覽器與 Node 測試共用；改規則一定先改這裡並補 `tests/rules.test.js`。
-- `public/js/solver.js` 廣度優先求最少步數；`generator.js` 用「隨機走一段路、把顏料壓過的格子設成目標」產生必定有解的題目；`worker.js` 在背景執行緒出題與算提示。
+- `public/js/solver.js` 廣度優先求最少步數（查表加速，表格由 `rules.js` 的 `move()` 產生，不另寫規則）；`generator.js` 用「隨機走一段路、把顏料壓過的格子設成目標」產生必定有解的題目；`worker.js` 在背景執行緒出題與算提示。
 - `public/js/board.js` 用 CSS 3D 畫盤面，骰子方位由邏輯狀態自己算 `matrix3d`，不要改成 CSS `rotateX/Y` 疊加，否則畫面會和邏輯方位對不上。
 - 闖關資料在 `public/data/levels/worldN.json`（6 世界 × 50 關，每關帶 `optimal` 與 `solution`）；改了 `rules.js` 的判定後要重跑對應世界並確認 `npm test` 通過。
 - 本機紀錄存在 localStorage `dicestamp:v1`（`storage.js`）。
