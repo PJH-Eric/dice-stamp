@@ -402,6 +402,7 @@ function beginSession(navigate = true) {
   s.board = parseLevel(s.levelData);
   s.state = createState(s.board);
   s.history = [];
+  s.elapsed = 0;
   s.usedHint = false;
   s.hinting = false;
   s.hintsLeft = s.diff === 'tiny' ? Infinity : 3;
@@ -421,6 +422,29 @@ function leaveGame() {
   boardView = null;
 }
 
+// ---------- 計時：每 10ms 一個 tick ----------
+// 用實際經過的時間累加，計時器晚到也不會變慢；開視窗、切到背景、過關時停住
+const TICK = 10;
+let lastTick = performance.now();
+const timeText = ms => (Math.floor(ms / TICK) * TICK / 1000).toFixed(2);
+
+function showTime() {
+  const el = $('.g-timer b');
+  if (el && session) el.textContent = timeText(session.elapsed || 0);
+}
+
+setInterval(() => {
+  const now = performance.now();
+  const delta = now - lastTick;
+  lastTick = now;
+  const s = session;
+  if (!s || s.loading || !s.state || s.state.status === 'won' || document.hidden || anyModalOpen()) return;
+  if (delta > 2000) return; // 電腦睡眠後醒來，不把睡著的時間算進去
+  s.elapsed += delta;
+  showTime();
+}, TICK);
+document.addEventListener('visibilitychange', () => { lastTick = performance.now(); });
+
 // ---------- 遊戲畫面 ----------
 function renderGame() {
   const s = session;
@@ -437,6 +461,7 @@ function renderGame() {
   top.appendChild(h('div', { class: 'g-title' }, titleText));
   top.appendChild(h('div', { class: 'g-stats', 'aria-live': 'polite' }));
   scr.appendChild(top);
+  scr.appendChild(h('div', { class: 'g-timer', role: 'timer', 'aria-live': 'off' }, `<small>${t('common.time')}</small><b>${timeText(s.elapsed || 0)}</b>`));
 
   const stage = h('main', { class: 'g-stage' });
   const boardRoot = h('div', { class: 'board-root', role: 'application', 'aria-label': t('aria.board') });
@@ -578,6 +603,8 @@ function restart() {
   sfx('undo');
   s.state = createState(s.board);
   s.history = [];
+  s.elapsed = 0;
+  showTime();
   boardView.clearHints();
   boardView.sync(s.state, true);
   refreshHud();
@@ -798,7 +825,7 @@ function onWin() {
       <h2 id="${titleId}" class="res-title">${t('result.clear')}</h2>
       <p class="res-label">${label}</p>
       ${s.diff === 'tiny' ? '' : `<div class="res-stars">${[1, 2, 3].map(k => `<span class="rs ${stars >= k ? 'on' : ''}" style="--d:${k * 0.15}s">${starIcon(stars >= k, 46)}</span>`).join('')}</div>`}
-      <div class="res-nums"><span><small>${t('common.steps')}</small><b>${steps}</b></span>${s.diff === 'tiny' ? '' : `<span><small>${t('common.best')}</small><b>${s.optimal}</b></span>`}</div>
+      <div class="res-nums"><span><small>${t('common.steps')}</small><b>${steps}</b></span>${s.diff === 'tiny' ? '' : `<span><small>${t('common.best')}</small><b>${s.optimal}</b></span>`}<span><small>${t('common.time')}</small><b class="res-time">${timeText(s.elapsed)}</b></span></div>
       ${isBest ? `<p class="res-best">${t('result.newBest')}</p>` : ''}
       ${extra.join('')}`;
     body.appendChild(card);

@@ -176,6 +176,11 @@ button:disabled { opacity: .45; cursor: default; }
 .g-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .g-title b { font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
 .g-title span { font-size: 14px; color: var(--ink-soft); font-weight: 800; text-wrap: balance; }
+/* 秒數：寬版放盤面左上方，直向放畫面左上角（都是原本的空位，不佔盤面） */
+.g-timer { grid-area: stage; position: absolute; left: 0; top: 0; z-index: 3; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--card); color: var(--ink); border: 3px solid var(--ink); border-radius: 999px; pointer-events: none; }
+.g-timer small { font-size: 13px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.g-timer b { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.res-time { font-variant-numeric: tabular-nums; }
 .g-stats { display: flex; gap: 8px; width: 100%; }
 .st { flex: 1; display: flex; flex-direction: column; align-items: center; background: var(--paper); border-radius: 10px; padding: 4px 2px; min-width: 0; }
 .st small { font-size: 12px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
@@ -350,6 +355,7 @@ body[data-world="6"] .g-tip { color: #cfc6ff; }
 @media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
   .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "stage" "tools"; gap: 8px; }
   .game { padding-top: calc(66px + var(--safe-t)); }
+  .g-timer { grid-area: auto; left: calc(14px + var(--safe-l)); top: calc(12px + var(--safe-t)); }
   .g-top { flex-wrap: nowrap; padding: 6px 8px; min-height: 56px; }
   .g-title b { font-size: 15px; }
   .g-title span { font-size: 13px; }
@@ -384,6 +390,9 @@ body[data-world="6"] .g-tip { color: #cfc6ff; }
 }
 @media (max-width: 380px) {
   .home-row .btn { padding: 8px; font-size: 15px; }
+  .g-timer { padding: 0 9px; gap: 5px; }
+  .g-timer small { font-size: 12px; }
+  .g-timer b { font-size: 17px; }
   .logo-art { width: min(200px, 56vw); }
 }
 /* 矮螢幕（手機橫向） */
@@ -398,6 +407,7 @@ body[data-world="6"] .g-tip { color: #cfc6ff; }
   .bb-text b { font-size: 17px; }
   .home-row .btn { min-height: 44px; }
   .game { grid-template-columns: clamp(190px, 26vw, 240px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "top stage" "tools stage"; gap: 8px; }
+  .g-timer { grid-area: stage; left: 0; top: 0; }
   .g-top { padding: 6px 8px; margin-right: 0; flex-wrap: wrap; }
   .g-stats { width: 100%; }
   .st b { font-size: 17px; }

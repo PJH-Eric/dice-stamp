@@ -20,6 +20,7 @@ export const ZH_CN = {
  "common.loading": "产生题目中…",
  "common.loadFail": "题目加载失败，请再试一次。",
  "common.steps": "步数",
+ "common.time": "秒数",
  "common.best": "最佳",
  "common.optimal": "最少 {n} 步",
  "common.stars": "星星",
