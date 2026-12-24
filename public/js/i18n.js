@@ -76,7 +76,7 @@ export function applyDom(root) {
   root.querySelectorAll('[data-i18n-content]').forEach(el => { el.setAttribute('content', t(el.dataset.i18nContent)); });
   if (root === document) {
     const title = t('app.title');
-    document.title = title + (lang === 'en' ? ' | Free dice puzzle game' : lang === 'zh-CN' ? '｜免费骰子益智解谜・手机平板都能玩' : '｜免費骰子益智解謎・手機平板都能玩');
+    document.title = title + (lang === 'en' ? ' | Free Online Dice Puzzle Game with 500 Levels' : lang === 'zh-CN' ? '｜免费在线骰子解谜游戏，500 关益智挑战' : '｜免費線上骰子解謎遊戲，500 關益智挑戰');
   }
 }
 

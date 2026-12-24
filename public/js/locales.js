@@ -1,8 +1,8 @@
 // 介面文字：繁中為主、English；簡中在 locales-cn.js，要一起手動更新
 export const ZH_TW = {
-  'meta.desc': '免費免下載的骰子翻滾益智解謎遊戲：讓沾了顏料的那一面壓在每個目標圈上。5 段難度各 100 關、共 500 關，還有隨機挑戰與每日挑戰，手機平板都能玩。',
+  'meta.desc': '翻滾骰子，讓沾上顏料的那一面剛好蓋住目標圈！《骰子蓋印章》是免費單人益智遊戲，從兩步就能解開的第一關開始，挑戰 5 種難度、500 關空間推理謎題。附提示、無限復原和每日挑戰，手機、平板、電腦免下載就能玩。',
   'app.title': '骰子蓋印章',
-  'app.tagline': '翻滾骰子，把印章蓋滿！',
+  'app.tagline': '翻滾骰子，挑戰 500 關印章謎題！',
   'home.campaign': '闖關模式',
   'home.campaignSub': '5 段難度・500 關',
   'home.random': '隨機挑戰',
@@ -130,9 +130,9 @@ export const ZH_TW = {
 };
 
 export const EN = {
-  'meta.desc': 'A free dice-rolling puzzle game: roll the die so its inky face lands on every target circle. 5 difficulties with 100 levels each, plus random and daily challenges. Plays on phones and tablets.',
+  'meta.desc': 'Roll the die to stamp each target with the painted face. Solve 500 free dice puzzles across five difficulties, with hints, unlimited undo and daily challenges.',
   'app.title': 'Dice Stamp',
-  'app.tagline': 'Roll the die and stamp them all!',
+  'app.tagline': 'Roll and stamp through 500 puzzles!',
   'home.campaign': 'Adventure',
   'home.campaignSub': '5 difficulties · 500 levels',
   'home.random': 'Random',
