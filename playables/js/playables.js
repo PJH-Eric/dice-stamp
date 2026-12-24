@@ -73,6 +73,15 @@ export function gameReady() {
   if (inPlayables()) call(() => sdk().game.gameReady());
 }
 
+export async function sendScore(value) {
+  if (!inPlayables() || !Number.isSafeInteger(value) || value < 0) return;
+  try {
+    await sdk().engagement.sendScore({ value });
+  } catch (err) {
+    console.warn('Playables sendScore failed', err);
+  }
+}
+
 export function isPaused() {
   return paused;
 }

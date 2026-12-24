@@ -298,12 +298,21 @@ function renderDaily() {
 }
 
 // ---------- 我的紀錄 ----------
+function campaignTotals() {
+  let totalStars = 0, totalCleared = 0;
+  for (const w of WORLDS) {
+    const r = store.worldStars(w);
+    totalStars += r.stars;
+    totalCleared += r.cleared;
+  }
+  return { totalStars, totalCleared };
+}
+
 function renderRecords() {
   const s = h('section', { class: 'screen records' });
   s.appendChild(header(t('records.title')));
   const body = h('div', { class: 'scroll screen-body' });
-  let totalStars = 0, totalCleared = 0;
-  for (const w of WORLDS) { const r = store.worldStars(w); totalStars += r.stars; totalCleared += r.cleared; }
+  const { totalStars, totalCleared } = campaignTotals();
   const day = taipeiDay();
   body.innerHTML = `
     <div class="rec-cards">
@@ -795,6 +804,7 @@ function onWin() {
   if (s.mode === 'campaign') {
     const wasWorldOpen = s.world < WORLDS.length && worldUnlocked(s.world + 1);
     const r = store.recordLevel(s.levelData.id, steps, stars);
+    void sdk.sendScore(campaignTotals().totalStars);
     isBest = r.isBest;
     if (s.levelData.boss && store.giveSticker(s.world, segOf(s.n))) {
       extra.push(`<div class="res-sticker">${sticker(s.world, segOf(s.n), true, 72)}<b>${t('result.sticker')}</b></div>`);
