@@ -262,9 +262,9 @@ button:disabled { opacity: .45; cursor: default; }
 .fb-row { display: flex; gap: 10px; margin-top: 4px; flex-wrap: wrap; justify-content: center; }
 
 /* 方向舵 */
-.rudder { position: absolute; right: 12px; bottom: 12px; width: clamp(128px, 15vw, 168px); aspect-ratio: 1; z-index: 4; touch-action: none; border-radius: 50%; filter: drop-shadow(0 4px 0 var(--ink)); opacity: .92; }
+.rudder { grid-area: stage; position: absolute; right: 12px; bottom: 12px; width: clamp(128px, 15vw, 168px); aspect-ratio: 1; z-index: 4; touch-action: none; border-radius: 50%; filter: drop-shadow(0 4px 0 var(--ink)); opacity: .92; }
 .rudder.held { opacity: 1; }
-.g-stage:has(.rudder) .board-root { right: calc(clamp(128px, 15vw, 168px) + 16px); }
+.game:has(.rudder) .board-root { right: calc(clamp(128px, 15vw, 168px) + 16px); }
 .rd-base { width: 100%; height: 100%; }
 .rd-arrow { transition: fill .08s; }
 .rd-arrow.on { fill: var(--accent); }
@@ -355,7 +355,7 @@ button:disabled { opacity: .45; cursor: default; }
   .world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* 直向、窄版：上方資訊列＋大盤面＋下方工具列 */
-@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+@media (orientation: portrait), (max-width: 760px) and (min-height: 521px) {
   .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "stage" "tools"; gap: 8px; }
   .game { padding-top: calc(66px + var(--safe-t)); }
   .g-timer { grid-area: auto; left: calc(14px + var(--safe-l)); top: calc(12px + var(--safe-t)); }
@@ -366,8 +366,24 @@ button:disabled { opacity: .45; cursor: default; }
   .st { padding: 2px 8px; }
   .st b { font-size: 19px; }
   .g-stage { padding-top: 0; display: flex; flex-direction: column; align-items: center; }
-  .board-root, .g-stage:has(.rudder) .board-root { position: relative; inset: auto; flex: 1; width: 100%; min-height: 0; }
-  .rudder { position: relative; right: auto; bottom: auto; flex: none; width: clamp(132px, 38vw, 180px); margin: 2px 0 4px; }
+  .board-root, .game:has(.rudder) .board-root { position: relative; inset: auto; flex: 1; width: 100%; min-height: 0; }
+  .game:has(.rudder) {
+    --dial: clamp(124px, min(40vw, 23dvh), 220px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) var(--dial) auto;
+    grid-template-areas: "top top" "stage stage" "net dial" "actions actions";
+    row-gap: 10px;
+  }
+  .rudder { grid-area: dial; position: relative; inset: auto; place-self: center; width: min(100%, var(--dial)); }
+  .game:has(.rudder) .g-tools { display: contents; }
+  .game:has(.rudder) .net-box { grid-area: net; justify-self: center; width: min(100%, var(--dial)); padding: 4px; }
+  .game:has(.rudder) .net-head { display: none; }
+  .game:has(.rudder) .net-svg { width: 100%; height: calc(var(--dial) - 14px); }
+  .game:has(.rudder) .g-actions { grid-area: actions; width: min(100%, 640px); justify-self: center; }
+  .game:has(.net-box.hidden) .rudder { grid-column: 1 / -1; }
+  .game .tool-btn { flex-direction: row; gap: 5px; font-size: clamp(14px, 3.8vw, 17px); }
+  .g-stats .st { flex: auto; min-width: max-content; }
+  .g-title span { overflow-wrap: anywhere; }
   .g-tools { flex-direction: row; align-items: stretch; gap: 8px; }
   .net-box { flex: none; width: clamp(140px, 36vw, 210px); padding: 4px 6px; }
   .net-head small { display: none; }
@@ -450,9 +466,9 @@ button:disabled { opacity: .45; cursor: default; }
   .game .g-stage { padding-right: 0; }
   .game .board-root { top: 56px; }
   .game .g-stage { display: block; }
-  .game .g-stage .board-root, .game .g-stage:has(.rudder) .board-root { position: absolute; inset: 56px 0 0 0; width: auto; }
+  .game .g-stage .board-root, .game:has(.rudder) .board-root { position: absolute; inset: 56px 0 0 0; width: auto; }
   .rudder { position: absolute; width: clamp(108px, 30vh, 132px); right: 4px; bottom: 4px; margin: 0; opacity: .9; }
-  .game .g-stage:has(.rudder) .board-root { right: clamp(112px, 31vh, 138px); }
+  .game:has(.rudder) .board-root { right: clamp(112px, 31vh, 138px); }
   .game .g-actions { flex: none; align-self: stretch; }
 }
 /* 選關頁籤：窄螢幕五格平分，不用左右捲 */
@@ -472,7 +488,6 @@ button:disabled { opacity: .45; cursor: default; }
 }
 /* 很矮的直向小手機：縮小展開圖與方向舵，把高度讓給盤面 */
 @media (max-width: 560px) and (max-height: 620px) and (orientation: portrait) {
-  .rudder { width: 112px; }
   .home-main { padding-top: 56px; gap: 10px; }
   .logo-art { width: 130px; }
   .title { font-size: 32px; }
@@ -487,9 +502,21 @@ button:disabled { opacity: .45; cursor: default; }
   .big-btn { min-height: 50px; padding: 4px 12px; }
   .bb-icon { width: 36px; height: 36px; }
   .home-row .btn { padding: 4px 6px; font-size: 14px; white-space: nowrap; }
-  .net-svg { width: min(100%, 84px); }
+  .game .g-top { gap: 4px; padding: 4px; }
+  .game .g-tools { gap: 6px; }
+  .game .net-svg { height: 24dvh; }
+  .game .g-timer small { display: none; }
   .g-title b { font-size: 14px; }
   .g-title span { font-size: 12px; }
+}
+@media (orientation: landscape) and (min-height: 521px) and (max-height: 660px) and (min-width: 761px) {
+  .net-svg { max-height: 26dvh; }
+  .net-head small, .g-tip { display: none; }
+}
+@media (orientation: portrait) and (max-width: 380px) {
+  .game .g-top { gap: 5px; padding: 4px; }
+  .game .st { padding-inline: 4px; }
+  .game .g-timer small { display: none; }
 }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 @media (prefers-reduced-motion: reduce) {

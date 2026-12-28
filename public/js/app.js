@@ -501,7 +501,7 @@ function renderGame() {
   const stage = h('main', { class: 'g-stage' });
   const boardRoot = h('div', { class: 'board-root', role: 'application', 'aria-label': t('aria.board') });
   stage.appendChild(boardRoot);
-  if (dpadOn()) stage.appendChild(makeRudder());
+  if (dpadOn()) scr.appendChild(makeRudder());
   scr.appendChild(stage);
 
   const tools = h('div', { class: 'g-tools' });
@@ -510,7 +510,7 @@ function renderGame() {
   tools.appendChild(netBox);
   const acts = h('div', { class: 'g-actions' });
   const mk = (cls, ic, key, fn) => {
-    const b = h('button', { class: 'tool-btn ' + cls }, icon(ic, 22) + `<span>${t(key)}</span>`);
+    const b = h('button', { class: 'tool-btn ' + cls, 'aria-label': t(key) }, icon(ic, 22) + `<span>${t(key)}</span>`);
     b.addEventListener('click', fn);
     acts.appendChild(b);
     return b;
@@ -675,7 +675,8 @@ async function hint() {
 function bindBoardInput(stage) {
   let start = null;
   stage.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return;
+    if (start || !e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+    stage.setPointerCapture(e.pointerId);
     unlockAudio();
     start = { x: e.clientX, y: e.clientY, id: e.pointerId, tile: e.target.closest('.tile, .target, .preview, .hint, .mark') };
   });
@@ -700,7 +701,9 @@ function bindBoardInput(stage) {
       if (s.x + ddx === x && s.y + ddy === y) { tryMove(d); return; }
     }
   });
-  stage.addEventListener('pointercancel', () => { start = null; });
+  stage.addEventListener('lostpointercapture', e => {
+    if (start?.id === e.pointerId) start = null;
+  });
 }
 
 document.addEventListener('keydown', e => {
